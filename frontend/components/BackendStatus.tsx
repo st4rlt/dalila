@@ -36,7 +36,7 @@ export default function BackendStatus({ className }: { className?: string }) {
       onClick={check}
       title={`API : ${API_URL} · Mode : ${USE_MOCK ? "mock (données locales)" : "backend réel"} · cliquer pour revérifier`}
       className={cn(
-        "inline-flex h-8 items-center gap-2 rounded-full border border-line bg-surface px-3 text-xs text-ink-muted",
+        "inline-flex h-8 items-center gap-2 rounded-md border border-line bg-surface px-3 text-xs text-ink-muted",
         "hover:bg-canvas",
         className,
       )}

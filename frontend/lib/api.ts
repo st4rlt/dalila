@@ -33,6 +33,14 @@ export function getZoneLots(id: ZoneId): Promise<Lot[]> {
   return USE_MOCK ? mock.getZoneLots(id) : getJson(`/zones/${encodeURIComponent(String(id))}/lots`);
 }
 
+/**
+ * Ids of zones that have lot shapes, to mark them in the zone list before any click.
+ * Only known from local data; with the backend it returns null (no such endpoint in the contract).
+ */
+export function getZoneIdsWithLots(): Promise<string[] | null> {
+  return USE_MOCK ? mock.getZoneIdsWithLots() : Promise.resolve(null);
+}
+
 export function sendFeedback(body: FeedbackRequest): Promise<unknown> {
   if (USE_MOCK) return Promise.resolve({ ok: true });
   return getJson("/feedback", {

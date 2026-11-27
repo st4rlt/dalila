@@ -33,14 +33,14 @@ export default function MessageBubble({
 
   return (
     <div className="dalila-in flex items-start gap-2">
-      <span className="relative mt-0.5 h-7 w-7 shrink-0 overflow-hidden rounded-full border border-line bg-brand-50">
+      <span className="relative mt-0.5 h-7 w-7 shrink-0 overflow-hidden rounded-full border border-white/80 bg-white">
         <Image src="/dalila.png" alt="" fill loading="eager" sizes="28px" className="object-cover object-top" />
       </span>
       <div className="min-w-0 max-w-[90%] flex-1">
         <div
           className={cn(
             "rounded-lg rounded-tl-sm border px-3.5 py-2 text-sm leading-relaxed",
-            error ? "border-danger/30 bg-danger-soft text-ink" : "border-line bg-surface text-ink",
+            error ? "border-danger/30 bg-danger-soft text-ink" : "border-white/80 bg-white/65 text-ink shadow-[0_1px_2px_rgb(14_58_92/0.06)]",
           )}
         >
           {pending ? (

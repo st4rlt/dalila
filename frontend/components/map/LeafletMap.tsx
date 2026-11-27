@@ -1,167 +1,594 @@
 "use client";
 
 // The Leaflet map itself. Loaded only in the browser (see MapPanel: next/dynamic, ssr: false).
+// Look: one-color (duotone AFI blue) base map, round AFI markers that group into numbered
+// clusters, lot shapes colored by surface. The side panel lives in MapPanel.
 import "leaflet/dist/leaflet.css";
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import { CircleMarker, GeoJSON, MapContainer, TileLayer, Tooltip, useMap } from "react-leaflet";
-import L, { type LatLngBoundsExpression, type PathOptions } from "leaflet";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { GeoJSON, MapContainer, Marker, Pane, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import L, { type PathOptions } from "leaflet";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import type { Lot, ZoneId, ZoneSummary } from "@/lib/types";
+import { fmt, formatArea, surfaceColor } from "./mapUtils";
+import { cn } from "@/lib/cn";
 
-// Colors from the design tokens (app/globals.css)
-const C = {
-  brand: "#17598b",
-  brandLight: "#2c89aa",
-  accent: "#e94e1b",
-  white: "#ffffff",
+const C = { brand: "#17598b", ink: "#0e3a5c", accent: "#e94e1b", white: "#ffffff" };
+const TUNISIA_CENTER: [number, number] = [34.0, 9.5];
+// Base map tiles, recolored in AFI blue by the #dalila-duotone filter (globals.css).
+// OpenStreetMap France first: names in French only (the standard OSM style also writes
+// Tifinagh/Amazigh and Arabic names in Algeria and Morocco). Standard OSM is the backup.
+// (CARTO's lighter tiles now require an API key, so they are not used.)
+// Satellite ("Google Earth" style): Esri World Imagery + Esri place names (Latin script only).
+const SATELLITE = {
+  url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  labels: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+  attribution: "Imagerie &copy; Esri, Maxar, Earthstar Geographics, GIS User Community",
 };
 
-const TUNISIA_CENTER: [number, number] = [34.0, 9.5];
+const TILES = [
+  {
+    url: "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.fr/">OpenStreetMap France</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  },
+  {
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  },
+];
+const CLUSTER_PX = 44; // markers closer than this (screen px) are grouped
+const CLUSTER_UNTIL_ZOOM = 12; // from this zoom on, every zone has its own marker
+
+export type Basemap = "plan" | "satellite";
+
+export interface MapInsets {
+  top: number; // px hidden by the floating header
+  left: number; // px hidden by the side panel (desktop)
+  right: number; // px hidden by the Dalila chat window (desktop, when open)
+  bottom: number; // px hidden by the bottom sheet (phone)
+}
 
 export interface LeafletMapProps {
   zones: ZoneSummary[];
   lots: Lot[] | null; // lots of the selected zone (null = none loaded)
+  lotsLoading: boolean;
+  zonesWithLots: Set<string> | null;
+  surfaceBreaks: number[];
   selectedZoneId: ZoneId | null;
   selectedLotId: number | string | null;
+  hoveredZoneId: ZoneId | null;
+  hoveredLotId: number | string | null;
+  insets: MapInsets;
+  basemap: Basemap;
+  onBasemapChange: (b: Basemap) => void;
   onSelectZone: (id: ZoneId) => void;
   onSelectLot: (id: number | string) => void;
+  onHoverZone: (id: ZoneId | null) => void;
+  onHoverLot: (id: number | string | null) => void;
+  onReset: () => void;
   onTileError: () => void;
 }
 
-type LotProps = { id: number | string; num: string };
+type LotProps = { id: number | string; num: string; surface: number | null };
 
 export default function LeafletMap(props: LeafletMapProps) {
-  const { zones, lots, selectedZoneId, selectedLotId, onSelectZone, onSelectLot, onTileError } = props;
   const tileErrorSent = useRef(false);
+  const [tileSource, setTileSource] = useState(0);
+  const tileStats = useRef({ ok: 0, err: 0 });
+  const { onTileError, onReset } = props;
+  const [resetTick, setResetTick] = useState(0);
+  const reset = useCallback(() => {
+    onReset();
+    setResetTick((t) => t + 1); // refit even when nothing was selected
+  }, [onReset]);
 
   const lotFeatures = useMemo<FeatureCollection<Geometry, LotProps> | null>(() => {
-    if (!lots || lots.length === 0) return null;
-    const features: Feature<Geometry, LotProps>[] = lots
+    if (!props.lots || props.lots.length === 0) return null;
+    const features: Feature<Geometry, LotProps>[] = props.lots
       .filter((l) => l.coordinates)
       .map((l) => ({
         type: "Feature",
         geometry: l.coordinates as Geometry,
-        properties: { id: l.id, num: l.num },
+        properties: { id: l.id, num: l.num, surface: l.surface },
       }));
     return features.length ? { type: "FeatureCollection", features } : null;
-  }, [lots]);
-
-  const lotStyle = useCallback(
-    (f?: Feature<Geometry, LotProps>): PathOptions => {
-      const selected = f && String(f.properties.id) === String(selectedLotId);
-      return selected
-        ? { color: C.accent, weight: 3, fillColor: C.accent, fillOpacity: 0.45 }
-        : { color: C.brand, weight: 1.2, fillColor: C.brandLight, fillOpacity: 0.18 };
-    },
-    [selectedLotId],
-  );
-
-  const onEachLot = useCallback(
-    (f: Feature<Geometry, LotProps>, layer: L.Layer) => {
-      const label = f.properties.num ? `Lot ${f.properties.num}` : "Lot sans numéro";
-      layer.bindTooltip(label, { sticky: true, direction: "top", className: "dalila-tip" });
-      layer.on("click", () => onSelectLot(f.properties.id));
-    },
-    [onSelectLot],
-  );
+  }, [props.lots]);
 
   return (
-    <MapContainer
-      center={TUNISIA_CENTER}
-      zoom={6}
-      minZoom={5}
-      className="h-full w-full"
-      zoomControl
-      scrollWheelZoom
-      fadeAnimation={false} // tiles appear at once; no reliance on animation frames
-      attributionControl
-    >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    <>
+      <DuotoneFilter />
+      <MapContainer
+        center={TUNISIA_CENTER}
+        zoom={6}
+        minZoom={5}
         maxZoom={19}
-        eventHandlers={{
-          tileerror: () => {
-            if (!tileErrorSent.current) {
-              tileErrorSent.current = true;
-              onTileError();
-            }
-          },
-        }}
-      />
-
-      {lotFeatures && (
-        <GeoJSON
-          key={String(selectedZoneId)} // new layer for each zone
-          data={lotFeatures}
-          style={lotStyle}
-          onEachFeature={onEachLot}
-        />
-      )}
-
-      {zones.map((z) => {
-        const selected = String(z.id) === String(selectedZoneId);
-        return (
-          <CircleMarker
-            key={String(z.id)}
-            center={[z.lat, z.lng]}
-            radius={selected ? 9 : 6}
-            pathOptions={{
-              color: C.white,
-              weight: 2,
-              fillColor: selected ? C.accent : C.brand,
-              fillOpacity: 1,
+        className="dalila-map h-full w-full"
+        zoomControl={false}
+        scrollWheelZoom
+        fadeAnimation={false}
+        attributionControl
+      >
+        {props.basemap === "satellite" ? (
+          <>
+            <TileLayer
+              key="sat"
+              attribution={SATELLITE.attribution}
+              url={SATELLITE.url}
+              maxNativeZoom={18}
+              maxZoom={19}
+              eventHandlers={{
+                tileerror: () => {
+                  if (!tileErrorSent.current) {
+                    tileErrorSent.current = true;
+                    onTileError();
+                  }
+                },
+              }}
+            />
+            <TileLayer key="sat-labels" url={SATELLITE.labels} maxNativeZoom={18} maxZoom={19} />
+          </>
+        ) : (
+          <TileLayer
+            key={tileSource}
+            attribution={TILES[tileSource].attribution}
+            url={TILES[tileSource].url}
+            subdomains="abc"
+            maxZoom={19}
+            eventHandlers={{
+              tileload: () => {
+                tileStats.current.ok++;
+              },
+              tileerror: () => {
+                const t = tileStats.current;
+                t.err++;
+                // The French server does not answer at all: use the standard OSM tiles.
+                if (tileSource < TILES.length - 1 && t.ok === 0 && t.err >= 3) {
+                  tileStats.current = { ok: 0, err: 0 };
+                  setTileSource((i) => i + 1);
+                  return;
+                }
+                if (tileSource === TILES.length - 1 && !tileErrorSent.current) {
+                  tileErrorSent.current = true;
+                  onTileError();
+                }
+              },
             }}
-            eventHandlers={{ click: () => onSelectZone(z.id) }}
-          >
-            <Tooltip direction="top" offset={[0, -6]} className="dalila-tip">
-              {z.name_fr || z.name_ar}
-            </Tooltip>
-          </CircleMarker>
-        );
-      })}
+          />
+        )}
 
-      <ViewController zones={zones} lots={lotFeatures} selectedZoneId={selectedZoneId} />
-      <ResizeWatcher />
-    </MapContainer>
+        <Pane
+          name="countries"
+          style={{ zIndex: 250, mixBlendMode: props.basemap === "satellite" ? "normal" : "multiply", pointerEvents: "none" }}
+        >
+          <CountriesLayer satellite={props.basemap === "satellite"} />
+        </Pane>
+
+        {lotFeatures && <LotLayer {...props} features={lotFeatures} />}
+        <ZoneLayer {...props} hasLotShapes={!!lotFeatures} />
+
+        <BasemapMarker basemap={props.basemap} />
+        <ViewController {...props} lotFeatures={lotFeatures} resetTick={resetTick} />
+        <MapControls insets={props.insets} onReset={reset} basemap={props.basemap} onBasemapChange={props.onBasemapChange} />
+        <ResizeWatcher />
+      </MapContainer>
+    </>
   );
 }
 
-/** Moves the view: all zones -> selected zone's lots (or its point). */
-function ViewController({
-  zones,
-  lots,
-  selectedZoneId,
-}: {
+/* ----------------------------------------------------------------------------------------- */
+/* Base map color: luminance -> AFI dark blue .. very light blue                              */
+/* ----------------------------------------------------------------------------------------- */
+
+function DuotoneFilter() {
+  // 4 stops: dark text and roads go to a deep AFI navy (readable, also through the country
+  // colors), mid tones to AFI blue, the light background to a very pale blue.
+  return (
+    <svg aria-hidden width="0" height="0" style={{ position: "absolute" }}>
+      <filter id="dalila-duotone" colorInterpolationFilters="sRGB">
+        <feColorMatrix
+          type="matrix"
+          values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"
+        />
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0.02 0.10 0.50 0.955" />
+          <feFuncG type="table" tableValues="0.12 0.26 0.66 0.968" />
+          <feFuncB type="table" tableValues="0.22 0.40 0.78 0.982" />
+        </feComponentTransfer>
+      </filter>
+    </svg>
+  );
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* Zones: markers + clusters                                                                   */
+/* ----------------------------------------------------------------------------------------- */
+
+const FACTORY_SVG =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M3 21V10l5 3V10l5 3V10l5 3V4h3v17H3Z"/></svg>';
+
+const iconCache = new Map<string, L.DivIcon>();
+function cachedIcon(key: string, make: () => L.DivIcon): L.DivIcon {
+  let icon = iconCache.get(key);
+  if (!icon) {
+    icon = make();
+    iconCache.set(key, icon);
+  }
+  return icon;
+}
+
+function zoneIcon(state: "idle" | "hover" | "selected", hasLots: boolean): L.DivIcon {
+  return cachedIcon(`z:${state}:${hasLots}`, () =>
+    L.divIcon({
+      className: "dz-wrap",
+      html: `<div class="dz-pin dz-${state}">${FACTORY_SVG}${hasLots ? '<span class="dz-dot"></span>' : ""}</div>`,
+      iconSize: [30, 30],
+      iconAnchor: [15, 15],
+    }),
+  );
+}
+
+function clusterIcon(count: number, hot: boolean): L.DivIcon {
+  const size = count < 5 ? 30 : count < 15 ? 36 : 44;
+  return cachedIcon(`c:${count}:${hot}`, () =>
+    L.divIcon({
+      className: "dz-wrap",
+      html: `<div class="dz-cluster${hot ? " dz-cluster-hot" : ""}" style="width:${size}px;height:${size}px">${count}</div>`,
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+    }),
+  );
+}
+
+interface Cluster {
+  key: string;
+  lat: number;
+  lng: number;
   zones: ZoneSummary[];
-  lots: FeatureCollection | null;
-  selectedZoneId: ZoneId | null;
-}) {
+}
+
+function ZoneLayer({
+  zones,
+  zonesWithLots,
+  selectedZoneId,
+  hoveredZoneId,
+  hasLotShapes,
+  onSelectZone,
+  onHoverZone,
+}: LeafletMapProps & { hasLotShapes: boolean }) {
   const map = useMap();
+  const [zoom, setZoom] = useState(() => map.getZoom());
+  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
+
+  const sel = selectedZoneId == null ? null : String(selectedZoneId);
+  const hov = hoveredZoneId == null ? null : String(hoveredZoneId);
+
+  // Greedy distance clustering in screen space at the current zoom (147 points: instant).
+  const clusters = useMemo<Cluster[]>(() => {
+    const items = zones
+      .filter((z) => String(z.id) !== sel)
+      .map((z) => ({ z, p: map.project([z.lat, z.lng], zoom) }));
+    if (zoom >= CLUSTER_UNTIL_ZOOM) {
+      return items.map(({ z }) => ({ key: String(z.id), lat: z.lat, lng: z.lng, zones: [z] }));
+    }
+    const used = new Array(items.length).fill(false);
+    const out: Cluster[] = [];
+    for (let i = 0; i < items.length; i++) {
+      if (used[i]) continue;
+      used[i] = true;
+      const group = [items[i]];
+      for (let j = i + 1; j < items.length; j++) {
+        if (!used[j] && items[i].p.distanceTo(items[j].p) < CLUSTER_PX) {
+          used[j] = true;
+          group.push(items[j]);
+        }
+      }
+      const lat = group.reduce((a, g) => a + g.z.lat, 0) / group.length;
+      const lng = group.reduce((a, g) => a + g.z.lng, 0) / group.length;
+      out.push({ key: group.map((g) => String(g.z.id)).join("|"), lat, lng, zones: group.map((g) => g.z) });
+    }
+    return out;
+  }, [zones, zoom, sel, map]);
+
+  const selectedZone = sel ? zones.find((z) => String(z.id) === sel) : undefined;
+  // Once the lots are drawn and we are close, the zone marker would only hide them.
+  const hideSelected = hasLotShapes && zoom >= 15;
+
+  return (
+    <>
+      {clusters.map((c) => {
+        if (c.zones.length === 1) {
+          const z = c.zones[0];
+          const id = String(z.id);
+          return (
+            <Marker
+              key={c.key}
+              position={[z.lat, z.lng]}
+              icon={zoneIcon(hov === id ? "hover" : "idle", !!zonesWithLots?.has(id))}
+              zIndexOffset={hov === id ? 500 : 0}
+              eventHandlers={{
+                click: () => onSelectZone(z.id),
+                mouseover: () => onHoverZone(z.id),
+                mouseout: () => onHoverZone(null),
+              }}
+              title={z.name_fr || z.name_ar}
+            >
+              <Tooltip direction="top" offset={[0, -14]} className="dalila-tip">
+                <ZoneTip zone={z} />
+              </Tooltip>
+            </Marker>
+          );
+        }
+        const hot = hov != null && c.zones.some((z) => String(z.id) === hov);
+        return (
+          <Marker
+            key={c.key}
+            position={[c.lat, c.lng]}
+            icon={clusterIcon(c.zones.length, hot)}
+            zIndexOffset={hot ? 500 : 0}
+            eventHandlers={{
+              click: () => {
+                const b = L.latLngBounds(c.zones.map((z) => [z.lat, z.lng] as [number, number]));
+                map.flyToBounds(b.pad(0.3), { duration: 0.6, maxZoom: CLUSTER_UNTIL_ZOOM });
+              },
+            }}
+            title={`${c.zones.length} zones`}
+          >
+            <Tooltip direction="top" offset={[0, -16]} className="dalila-tip">
+              <span className="font-semibold">{c.zones.length} zones</span>
+              <span className="text-ink-muted"> · cliquez pour zoomer</span>
+            </Tooltip>
+          </Marker>
+        );
+      })}
+
+      {selectedZone && !hideSelected && (
+        <Marker
+          key={`sel-${sel}`}
+          position={[selectedZone.lat, selectedZone.lng]}
+          icon={zoneIcon("selected", !!zonesWithLots?.has(sel as string))}
+          zIndexOffset={1000}
+          interactive={false}
+        />
+      )}
+    </>
+  );
+}
+
+function ZoneTip({ zone }: { zone: ZoneSummary }) {
+  return (
+    <span className="block leading-snug">
+      <span className="block font-semibold">{zone.name_fr || zone.name_ar}</span>
+      <span className="block font-normal text-ink-muted">
+        {zone.price_m2 != null ? `${fmt.format(zone.price_m2)} DT/m²` : "Prix non publié"}
+      </span>
+    </span>
+  );
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* Countries: Tunisia in AFI green, neighbours in AFI blue and orange hues                     */
+/* ----------------------------------------------------------------------------------------- */
+
+// Light colors, drawn with mix-blend-mode: multiply over the blue base map, so roads and
+// labels stay readable through the color. Neighbours alternate blue / orange so that two
+// countries that touch never share a color.
+const COUNTRY_FILL: Record<string, string> = {
+  tn: "#c2e6c9", // AFI green (#008d36), light enough for the place names to stay readable
+  // Neighbours: muted, so Tunisia stands out
+  dz: "#dde7f0", // blue
+  ly: "#f3e4dc", // orange
+  it: "#d3e0ec", // blue, a touch deeper
+  mt: "#efdcd1", // orange, a touch deeper
+  ma: "#f3e4dc",
+  eg: "#dde7f0",
+  ne: "#d3e0ec",
+  ml: "#efdcd1",
+  td: "#dde7f0",
+  fr: "#f3e4dc",
+  es: "#d3e0ec",
+  gr: "#efdcd1",
+};
+
+type CountryProps = { code: string; name: string };
+
+function CountriesLayer({ satellite }: { satellite: boolean }) {
+  const map = useMap();
+  const [data, setData] = useState<FeatureCollection<Geometry, CountryProps> | null>(null);
+  const [zoom, setZoom] = useState(() => map.getZoom());
+  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
 
   useEffect(() => {
+    let alive = true;
+    // Static asset (Natural Earth shapes), also served when the app uses the backend.
+    fetch("/local-data/countries.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => alive && d && setData(d))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Strong at country scale, fainter once zoomed on a zone (lots must stay the focus;
+  // Natural Earth coastlines are also less precise than the street map up close).
+  const strength = zoom <= 8 ? 1 : zoom >= 14 ? 0.35 : 1 - ((zoom - 8) / 6) * 0.65;
+
+  const style = useCallback(
+    (f?: Feature<Geometry, CountryProps>): PathOptions => {
+      const code = f?.properties.code ?? "";
+      const tn = code === "tn";
+      if (satellite) {
+        // Real imagery: no color fill, just Tunisia's border in AFI green
+        return { fill: false, stroke: tn, color: "#3ddc84", weight: 2, opacity: 0.9 * Math.max(strength, 0.5), interactive: false };
+      }
+      return {
+        fillColor: COUNTRY_FILL[code] ?? "#dde7f0",
+        fillOpacity: strength,
+        color: tn ? "#008d36" : "#ffffff",
+        weight: tn ? 1.5 : 1,
+        opacity: tn ? 0.7 * strength : 0.5 * strength,
+        interactive: false,
+      };
+    },
+    [strength, satellite],
+  );
+
+  if (!data) return null;
+  // Not blended on satellite (multiply would darken the imagery)
+  return <GeoJSON key={satellite ? "sat" : "plan"} data={data} style={style} interactive={false} />;
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* Lots of the selected zone                                                                   */
+/* ----------------------------------------------------------------------------------------- */
+
+function LotLayer({
+  features,
+  selectedZoneId,
+  selectedLotId,
+  hoveredLotId,
+  surfaceBreaks,
+  onSelectLot,
+  onHoverLot,
+  basemap,
+}: LeafletMapProps & { features: FeatureCollection<Geometry, LotProps> }) {
+  const satellite = basemap === "satellite";
+  const ref = useRef<L.GeoJSON | null>(null);
+  // Leaflet keeps the handlers it was given: read the latest callbacks through refs.
+  const cb = useRef({ onSelectLot, onHoverLot });
+  useEffect(() => {
+    cb.current = { onSelectLot, onHoverLot };
+  });
+
+  const style = useCallback(
+    (f?: Feature<Geometry, LotProps>): PathOptions => {
+      if (!f) return {};
+      const id = String(f.properties.id);
+      const known = f.properties.surface != null;
+      if (id === String(selectedLotId)) {
+        return { color: C.white, weight: 2.5, fillColor: C.accent, fillOpacity: 0.95, dashArray: undefined };
+      }
+      const hover = id === String(hoveredLotId);
+      return {
+        color: hover ? C.accent : known ? C.white : C.brand,
+        weight: hover ? 2.5 : known ? 0.8 : 1,
+        dashArray: known ? undefined : "3 3",
+        fillColor: surfaceColor(f.properties.surface, surfaceBreaks),
+        fillOpacity: known ? (hover ? 0.95 : satellite ? 0.6 : 0.8) : satellite ? 0.35 : 0.55,
+      };
+    },
+    [selectedLotId, hoveredLotId, surfaceBreaks, satellite],
+  );
+
+  const onEach = useCallback((f: Feature<Geometry, LotProps>, layer: L.Layer) => {
+    const { num, surface, id } = f.properties;
+    const label = `<b>${num ? `Lot ${escapeHtml(num)}` : "Lot sans numéro"}</b>${
+      surface != null ? ` · ${formatArea(surface)}` : '<span style="color:#8a97a3"> · surface non renseignée</span>'
+    }`;
+    layer.bindTooltip(label, { sticky: true, direction: "top", className: "dalila-tip", offset: [0, -6] });
+    layer.on({
+      click: () => cb.current.onSelectLot(id),
+      mouseover: () => cb.current.onHoverLot(id),
+      mouseout: () => cb.current.onHoverLot(null),
+    });
+  }, []);
+
+  // Keep the highlighted lot above its neighbours so its outline is fully visible.
+  useEffect(() => {
+    const g = ref.current;
+    if (!g) return;
+    const top = [hoveredLotId, selectedLotId].filter((x) => x != null).map(String);
+    g.eachLayer((layer) => {
+      const f = (layer as L.GeoJSON & { feature?: Feature<Geometry, LotProps> }).feature;
+      if (f && top.includes(String(f.properties.id))) (layer as L.Path).bringToFront();
+    });
+  }, [hoveredLotId, selectedLotId]);
+
+  return (
+    <GeoJSON
+      ref={ref}
+      key={String(selectedZoneId)}
+      data={features}
+      style={style}
+      onEachFeature={onEach}
+      bubblingMouseEvents={false}
+    />
+  );
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* Camera                                                                                      */
+/* ----------------------------------------------------------------------------------------- */
+
+function ViewController({
+  zones,
+  lotFeatures,
+  lotsLoading,
+  zonesWithLots,
+  selectedZoneId,
+  selectedLotId,
+  insets,
+  resetTick,
+}: LeafletMapProps & { lotFeatures: FeatureCollection<Geometry, LotProps> | null; resetTick: number }) {
+  const map = useMap();
+  const last = useRef<string>("");
+
+  useEffect(() => {
+    const zoneKey = selectedZoneId == null ? "" : String(selectedZoneId);
+    const lotKey = selectedLotId == null ? "" : String(selectedLotId);
+    // Lots are still loading for a zone that has some: wait, then fly once.
+    if (zoneKey && lotsLoading && zonesWithLots?.has(zoneKey)) return;
+
+    // Panel/sheet size is part of the target: when it changes, the selection is re-centered.
+    const frame = `|${insets.top}:${insets.left}:${insets.right}:${insets.bottom}`;
+    const target = (!zoneKey
+      ? `all:${resetTick}:${zones.length}` // refit when the search changes what is shown
+      : lotKey && lotFeatures
+        ? `lot:${zoneKey}:${lotKey}`
+        : `zone:${zoneKey}:${lotFeatures ? "shapes" : "point"}`) + frame;
+    // Deselecting a lot keeps the current view (no jump back).
+    if (!lotKey && last.current.startsWith(`lot:${zoneKey}:`)) {
+      last.current = target;
+      return;
+    }
+    if (target === last.current) return;
+
+    const pad = {
+      paddingTopLeft: [insets.left + 32, insets.top + 32] as [number, number],
+      paddingBottomRight: [insets.right + 32, insets.bottom + 32] as [number, number],
+    };
+
     const go = (animate: boolean) => {
-      const opts = animate ? { duration: 0.6 } : { animate: false };
       try {
-        if (selectedZoneId == null) {
+        const fit = (b: L.LatLngBounds, maxZoom: number) =>
+          animate
+            ? map.flyToBounds(b, { ...pad, maxZoom, duration: 0.7 })
+            : map.fitBounds(b, { ...pad, maxZoom, animate: false });
+
+        if (!zoneKey) {
           if (!zones.length) return;
-          const b: LatLngBoundsExpression = zones.map((z) => [z.lat, z.lng] as [number, number]);
-          if (animate) map.flyToBounds(b, { padding: [30, 30], ...opts });
-          else map.fitBounds(b, { padding: [30, 30], animate: false });
-          return;
+          fit(L.latLngBounds(zones.map((z) => [z.lat, z.lng] as [number, number])), 13);
+        } else if (lotKey && lotFeatures) {
+          const f = lotFeatures.features.find((x) => String(x.properties.id) === lotKey);
+          if (f) fit(L.geoJSON(f).getBounds().pad(1.2), 18); // keep the neighbours in view
+        } else if (lotFeatures) {
+          const b = L.geoJSON(lotFeatures).getBounds();
+          if (b.isValid()) fit(b, 17);
+        } else {
+          const z = zones.find((x) => String(x.id) === zoneKey);
+          if (!z) return;
+          // Center the point in the part of the map that the panel does not cover.
+          const zoom = 14;
+          const p = map.project([z.lat, z.lng], zoom);
+          const center = map.unproject(L.point(p.x - insets.left / 2 + insets.right / 2, p.y + insets.bottom / 2 - insets.top / 2), zoom);
+          if (animate) map.flyTo(center, zoom, { duration: 0.7 });
+          else map.setView(center, zoom, { animate: false });
         }
-        if (lots) {
-          const bounds = L.geoJSON(lots).getBounds();
-          if (bounds.isValid()) {
-            if (animate) map.flyToBounds(bounds, { padding: [24, 24], ...opts });
-            else map.fitBounds(bounds, { padding: [24, 24], animate: false });
-            return;
-          }
-        }
-        const z = zones.find((x) => String(x.id) === String(selectedZoneId));
-        if (!z) return;
-        if (animate) map.flyTo([z.lat, z.lng], 14, opts);
-        else map.setView([z.lat, z.lng], 14, { animate: false });
+        last.current = target;
       } catch {
         // Never let a view change break the page.
       }
@@ -182,10 +609,123 @@ function ViewController({
         map.off("resize", onResize);
       };
     }
-    go(true);
-  }, [map, zones, lots, selectedZoneId]);
+    go(last.current !== "");
+  }, [map, zones, lotFeatures, lotsLoading, zonesWithLots, selectedZoneId, selectedLotId, insets.top, insets.left, insets.right, insets.bottom, resetTick]);
 
   return null;
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* Controls                                                                                    */
+/* ----------------------------------------------------------------------------------------- */
+
+function MapControls({
+  insets,
+  onReset,
+  basemap,
+  onBasemapChange,
+}: {
+  insets: MapInsets;
+  onReset: () => void;
+  basemap: Basemap;
+  onBasemapChange: (b: Basemap) => void;
+}) {
+  const map = useMap();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ref.current) {
+      L.DomEvent.disableClickPropagation(ref.current);
+      L.DomEvent.disableScrollPropagation(ref.current);
+    }
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      className="absolute z-[1000] flex flex-col items-end gap-2 transition-[right] duration-300"
+      // keep clear of the Dalila bubble (bottom-right corner) when there is no bottom sheet
+      style={{ bottom: insets.bottom ? insets.bottom + 28 : 104, right: insets.right + 12 }}
+    >
+      {/* Plan / Satellite */}
+      <div role="group" aria-label="Fond de carte" className="dz-glass-light relative flex overflow-hidden rounded-lg p-0.5 text-[11px] font-semibold">
+        <BasemapButton active={basemap === "plan"} onClick={() => onBasemapChange("plan")} label="Plan">
+          <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" />
+        </BasemapButton>
+        <BasemapButton active={basemap === "satellite"} onClick={() => onBasemapChange("satellite")} label="Satellite">
+          <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-9-9h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z" />
+        </BasemapButton>
+      </div>
+
+      <div className="dz-glass-light relative flex flex-col overflow-hidden rounded-lg">
+        <CtrlButton label="Zoom avant" onClick={() => map.zoomIn()}>
+          <path d="M12 5v14M5 12h14" />
+        </CtrlButton>
+        <span className="mx-2 h-px bg-brand-900/10" />
+        <CtrlButton label="Zoom arrière" onClick={() => map.zoomOut()}>
+          <path d="M5 12h14" />
+        </CtrlButton>
+        <span className="mx-2 h-px bg-brand-900/10" />
+        <CtrlButton label="Vue d'ensemble (toutes les zones)" onClick={onReset}>
+          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+        </CtrlButton>
+      </div>
+    </div>
+  );
+}
+
+function BasemapButton({
+  active,
+  onClick,
+  label,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      title={label}
+      className={cn(
+        "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 transition-colors",
+        active ? "bg-brand-700 text-white shadow-sm" : "text-brand-700 hover:bg-white/60",
+      )}
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
+        {children}
+      </svg>
+      <span className="hidden sm:inline">{label}</span>
+    </button>
+  );
+}
+
+/** Tells the CSS which base map is shown (the blue duotone filter applies to "plan" only). */
+function BasemapMarker({ basemap }: { basemap: Basemap }) {
+  const map = useMap();
+  useEffect(() => {
+    map.getContainer().dataset.basemap = basemap;
+  }, [map, basemap]);
+  return null;
+}
+
+function CtrlButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="grid h-9 w-9 place-items-center text-brand-700 transition-colors hover:bg-white/60"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {children}
+      </svg>
+    </button>
+  );
 }
 
 /** Leaflet needs invalidateSize() when its container changes size (panel switch, resize). */

@@ -7,7 +7,7 @@ export type Panel = "map" | "chat";
 interface AppState {
   selectedZoneId: ZoneId | null;
   selectedLotId: number | string | null;
-  /** Which panel is visible on phone/tablet (both are visible on desktop). */
+  /** "chat" = the Dalila chat window is open (popped out from the bubble), "map" = closed. */
   panel: Panel;
   selectZone: (id: ZoneId | null) => void;
   selectLot: (id: number | string | null) => void;
@@ -20,7 +20,7 @@ interface AppState {
 export const useMapStore = create<AppState>((set) => ({
   selectedZoneId: null,
   selectedLotId: null,
-  panel: "chat",
+  panel: "map", // the map is the first screen; Dalila opens from her bubble
   selectZone: (id) => set({ selectedZoneId: id, selectedLotId: null }),
   selectLot: (id) => set({ selectedLotId: id }),
   focusLot: (zoneId, lotId) => set({ selectedZoneId: zoneId, selectedLotId: lotId }),
