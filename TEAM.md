@@ -29,8 +29,11 @@ search_knowledge(query: str, k: int = 5, zone_id: int | None = None) -> list[Kno
 - Weights from `.env`: `KEYWORD_WEIGHT=0.4`, `SEMANTIC_WEIGHT=0.6` (`settings.keyword_weight`, `settings.semantic_weight`).
   Normalise both scores to 0–1 per query before mixing.
 - Model: `intfloat/multilingual-e5-small` (`settings.embedding_model`). Prefix `"query: "` / `"passage: "`.
-- Index in `chroma_db/` (gitignored). Each machine builds it: `python -m scripts.build_index` (from `backend/`).
-  Must take < 5 min on a laptop CPU.
+- Index in `search_index/` (gitignored): numpy vectors + BM25, no Chroma (teammate's hybirdseach.py approach).
+  Each machine builds it from `backend/`: `.\.venv\Scripts\python -X utf8 -m scripts.build_index` (needs MariaDB up).
+- **Status 27 Nov evening:** teammate's hybrid search (BM25 + e5, alpha 0.6) merged into `tools/knowledge.py`,
+  extended to cahiers des charges (by article) + chatbot_sources + citations + zone filter + threshold
+  (`MIN_SEMANTIC_SCORE=0.80`). His 12 test questions are in `tests/test_knowledge.py`. Tune weights/threshold there.
 - Place names: `agent/places.py` (`find_lot_and_gouv`) already finds zones/governorates by keyword.
   If it finds an exact zone, pass its `zone_id` to `search_knowledge` to filter.
 - **Change the signature only after telling the AGENT owner.** Adding fields is fine.

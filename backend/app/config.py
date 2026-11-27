@@ -26,7 +26,8 @@ class Settings(BaseSettings):
     db_name: str = "afi"
 
     # Search by meaning
-    chroma_dir: str = str(REPO_ROOT / "chroma_db")
+    index_dir: str = str(REPO_ROOT / "search_index")  # built by scripts/build_index.py (gitignored)
+    min_semantic_score: float = 0.80  # e5 cosine below this = not relevant
     embedding_model: str = "intfloat/multilingual-e5-small"
     keyword_weight: float = 0.4
     semantic_weight: float = 0.6

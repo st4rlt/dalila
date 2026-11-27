@@ -10,7 +10,9 @@ from langchain_core.tools import tool
 from sqlalchemy.exc import SQLAlchemyError
 
 from agent.language import arabizi_to_arabic, detect
-from agent.places import find_lot_and_gouv
+from agent.places import ZONES, find_lot_and_gouv
+
+ZONE_NAMES: dict[int, str] = {int(z["code_zone"]): z["fr"] for z in ZONES}
 from tools import db
 from tools.knowledge import search_knowledge as _search_knowledge
 
@@ -75,14 +77,20 @@ def zone_details(zone: str) -> str:
 
 
 @tool
-def search_knowledge(question: str, zone: Optional[str] = None) -> str:
-    """AFI rules, procedures, acquisition steps, incentives and the zones' cahiers des charges (articles).
-    Use for any 'how / what are the conditions / which documents' question. Returns cited passages."""
-    query = question
-    lang, script = detect(question)
-    if lang in ("tn", "dz", "ly") and script == "latin":
-        query = f"{question} {arabizi_to_arabic(question)}"  # arabizi: also search in Arabic letters
-    hits = _search_knowledge(query, k=4, zone_id=resolve_zone(zone))
+def search_knowledge(question_in_french: str, zone: Optional[str] = None) -> str:
+    """AFI rules, procedures, acquisition steps, documents to provide, incentives, investment aid, and the zones'
+    cahiers des charges (construction rules, height, setbacks, obligations). Write the question IN FRENCH
+    (the documents are in French), whatever the user's language. Give the zone if the question is about one.
+    Returns passages with title + ref to cite."""
+    query = question_in_french
+    zone_id = resolve_zone(zone)
+    zone_name = ZONE_NAMES.get(zone_id, zone or "") if zone_id is not None else (zone or "")
+    if zone_name and zone_name.lower() not in query.lower():
+        query = f"{query} {zone_name}"  # lets the keyword side match the cahier title ("Cahier des charges Ras El Marj")
+    lang, script = detect(query)
+    if lang in ("tn", "dz", "ly") and script == "latin":  # the model did not translate: add Arabic letters
+        query = f"{query} {arabizi_to_arabic(query)}"
+    hits = _search_knowledge(query, k=4, zone_id=zone_id)
     return _json(hits) if hits else NOT_FOUND
 
 

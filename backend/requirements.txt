@@ -16,6 +16,8 @@ pymysql>=1.1
 # Search by meaning
 chromadb>=0.5
 sentence-transformers>=3.0
+rank-bm25>=0.2.2
+numpy>=1.26
 
 # Ontology
 rdflib>=7.0

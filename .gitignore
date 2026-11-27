@@ -8,3 +8,5 @@ node_modules/
 .next/
 chroma_db/
 *.log
+search_index/
+*.db

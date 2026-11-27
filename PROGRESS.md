@@ -10,7 +10,7 @@ Demo: Sat 28 Nov 2026, 14:00 (ESPRIT). Feature freeze: Sat 10:00.
 | 4 | Real map endpoints + search_lots, zone_details (AGENT owner) | 18:00 | ✅ done |
 | 5 | LangGraph agent (OpenRouter Gemma 4 31B), topic guard, fallback (AGENT) | 20:00 | ✅ done |
 | 6 | Language/script detection, arabizi, number guard, zones_near, compare_zones (AGENT) | 23:00 | ✅ done |
-| 7 | Hybrid search (keyword 0.4 / semantic 0.6) over cahier_text + validated answers (SEARCH teammate, in parallel) | 18:00 v1, 20:00 full | stub in `tools/knowledge.py` |
+| 7 | Hybrid search (keyword 0.4 / semantic 0.6) over cahier_text + validated answers (SEARCH teammate + AGENT) | 18:00 v1, 20:00 full | ✅ done |
 | 8 | Test runner + questions.csv; if time: ontology, /feedback, /admin/unanswered | Sat <10:00 | |
 
 Team split, interface and sync points: see [TEAM.md](TEAM.md). BERT fine-tuning: dropped (27 Nov).
@@ -114,3 +114,14 @@ cd backend
   Refusal + fallback texts in fr, en, ar, tn (arabizi), de, tr. 62 tests pass. Tried: arabizi Gabès/Choutrana/
   Monastir, Algerian arabizi, German, Turkish (Sfax → nearby zones), compare, total price (not computed).
   Total LLM cost so far: ~$0.004.
+- **Step 7** — knowledge search merged from the SEARCH teammate's `retrieverv3` (BM25Okapi + e5-small, min-max
+  normalised, alpha 0.6: his set top-1 11/12, recall@3 12/12 on the 85 answers). Extended in `tools/knowledge.py`
+  + `scripts/build_index.py`: 2315 passages = 85 validated answers + 440 windows of chatbot_sources (TIA, APIA,
+  APII, FIPA, SICAD, with URL) + 1790 cahier passages cut by ARTICLE (zone, year, page; table of contents
+  dropped). Numpy exact search, no Chroma. Index in `search_index/` (gitignored, ~4 min to build, needs MariaDB).
+  Threshold: e5 cosine ≥ 0.80, and ≥ 0.85 when no keyword is shared (off-topic → 0 hits). Zone = +0.15 boost,
+  not a filter (DB "Ras El Morj" vs cahier "Ras El Marj"); the tool adds the zone name to the query. The agent
+  writes the query in French (index is French). Model + index load in the background at server start (~25 s).
+  Full index: teammate set top-1 9/12, recall@3 10/12. Tried: Ras El Marj height (art. 10 p. 36 + PDF),
+  Kasserine height in arabizi, documents in arabizi, incentives in Arabic, mainlevée in English.
+  Known: OCR gaps (e.g. Korba setbacks not found → honest AFI contact). 69 tests pass. LLM cost so far ~$0.01.

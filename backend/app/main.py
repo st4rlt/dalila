@@ -18,6 +18,7 @@ from app.config import get_settings
 from app.map_routes import router as map_router
 from app.schemas import ChatFinal, ChatIn
 from tools.db import CAHIER_DIR
+from tools.knowledge import warm_up
 
 logging.basicConfig(level=logging.INFO)
 settings = get_settings()
@@ -31,6 +32,11 @@ app.add_middleware(
 app.include_router(map_router)
 if CAHIER_DIR.is_dir():  # scanned PDFs are local only (not in Git)
     app.mount("/files/cahier_charges", StaticFiles(directory=CAHIER_DIR), name="cahier_charges")
+
+
+@app.on_event("startup")
+def _warm_up() -> None:
+    warm_up()  # loads the e5 model + knowledge index in a background thread
 
 
 @app.exception_handler(RequestValidationError)
