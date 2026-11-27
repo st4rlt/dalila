@@ -16,6 +16,31 @@ Demo: Sat 28 Nov 2026, 14:00 (ESPRIT). Feature freeze: Sat 10:00.
 
 Team split, interface and sync points: see [TEAM.md](TEAM.md). BERT fine-tuning: dropped (27 Nov).
 
+## Where we are (27 Nov, evening) — read this first in a new session
+- **Not pushed:** step 8b. The user pushes only after seeing the test scores.
+- **Running now:** the full LLM test run (`tests.run_tests`, 45 questions). Results are in
+  `backend/tests/last_scores.json` (gitignored): per-language score + ids of the failed questions.
+- **Next:**
+  1. Read the scores and fix the weakest languages (prompt, `agent/language.py`, ontology labels in
+     `ontology/core.ttl` then `scripts.build_ontology`).
+  2. Rerun only those languages with `--lang`.
+  3. Push after the user says yes: `git pull --rebase`, pytest, push.
+- **Then, if time before the feature freeze (Sat 10:00):**
+  - Spec items not done: learning loop (BF18/19/21: learn synonyms from badly-rated questions, auto-check, undo
+    log); OWL reasoner check.
+  - Spec deliverables (section 7): a metrics table (response time, numbers accuracy on the test set), a list of
+    APIs and models with licence and cost, and a one-page note on known limits.
+- **Credit:** OpenRouter has $5 (added 27 Nov). ~$0.002–0.003 per question. Stay on Gemma 4 31B, not Qwen
+  (expensive output).
+- **Known data issues:**
+  - BIR EL KASSAA prixunitaire = 2022 (looks like a year, not a price): ask AFI.
+  - The 9 tia.gov.tn links are down (hosting suspended, no Wayback copy). Their text is in chatbot_sources; the
+    user said to keep the links.
+- **Working rules (user):**
+  - Small steps; stop after each one so the user can test.
+  - Commit after each working step. Push only when the user approves.
+  - Work in one session at a time, so two sessions never edit the same files.
+
 ## Notes
 - Local Python is **3.10.11** (CLAUDE.md says 3.11+). All the libraries support 3.10, so the code stays 3.10-compatible.
 - venv: `backend/.venv` (gitignored). `.env` lives at the repo root; copy it from `.env.example`.
