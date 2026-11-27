@@ -1,7 +1,8 @@
 // Demo answers for the chat when there is no backend (NEXT_PUBLIC_USE_MOCK=true).
 // A small set of keyword rules. Every fact comes from local AFI data (lib/mock.ts):
 // zone names, number of lot shapes, lot numbers and surfaces, and two validated AFI answers.
-// It never states prices, availability, status meanings or zone characteristics.
+// It never states availability, status meanings or zone characteristics. Prices: only the
+// published price per m² (afi.sql prixunitaire), the same figure the zone panel shows.
 import * as data from "@/lib/mock";
 import type { Lot, ZoneId, ZoneSummary } from "@/lib/types";
 import { formatNumber, hasAny, hasArabicScript, hasPhrase, normalize } from "./text";
@@ -43,7 +44,9 @@ const shapesOf = (lots: Lot[]) => lots.filter((l) => l.coordinates).length;
 const collator = new Intl.Collator("fr", { numeric: true, sensitivity: "base" });
 const sortLots = (lots: Lot[]) =>
   [...lots].sort((a, b) => (!a.num ? 1 : !b.num ? -1 : collator.compare(a.num, b.num)));
-const zoneLabel = (z: { name_fr: string; name_ar: string }) => z.name_fr || z.name_ar;
+const zoneLabel = (z: { name_fr: string; name_ar: string | null }) => z.name_fr || z.name_ar || "";
+const STATUS_FR = { available: "disponible", auction: "aux enchères", unavailable: "non disponible" } as const;
+const RULE_NOTE = "(statut calculé avec la règle de disponibilité AFI sur les données locales, à confirmer auprès de l'AFI)";
 
 async function zoneCard(z: ZoneSummary): Promise<ZoneCardData> {
   return toZoneCard(z, shapesOf(await data.getZoneLots(z.id)));
@@ -58,7 +61,7 @@ async function findZones(text: string): Promise<ZoneSummary[]> {
   const core: ZoneSummary[] = [];
   for (const z of all) {
     const fr = normalize(z.name_fr);
-    const ar = normalize(z.name_ar);
+    const ar = normalize(z.name_ar ?? "");
     if (hasPhrase(text, fr) || (ar && hasPhrase(text, ar))) {
       exact.push(z);
       continue;
@@ -122,21 +125,51 @@ async function answerZoneList(list: ZoneSummary[], intro: string): Promise<ChatA
 }
 
 async function answerLots(z: ZoneSummary): Promise<ChatAnswer> {
-  const lots = sortLots((await data.getZoneLots(z.id)).filter((l) => l.coordinates));
+  const all = await data.getZoneLots(z.id);
+  const lots = sortLots(all.filter((l) => l.coordinates));
   const card = toZoneCard(z, lots.length);
+  const available = all.filter((l) => l.status === "available").length;
+  const counts =
+    all.length > 0
+      ? `${formatNumber(all.length)} lots, dont ${formatNumber(available)} ${available > 1 ? "disponibles" : "disponible"} ${RULE_NOTE}.`
+      : "aucun lot.";
   if (lots.length === 0) {
     return {
-      text: `Je n'ai aucun tracé de lot pour la zone ${zoneLabel(z)} dans les données locales.`,
+      text: `La zone ${zoneLabel(z)} compte ${counts} Je n'ai pas le plan de ses lots.`,
       blocks: [{ type: "zones", zones: [card], more: 0 }],
     };
   }
-  const shown = lots.slice(0, LOTS_SHOWN);
+  // Available lots first: that is what an investor looks for
+  const ordered = [...lots.filter((l) => l.status === "available"), ...lots.filter((l) => l.status !== "available")];
+  const shown = ordered.slice(0, LOTS_SHOWN);
   return {
     text:
-      `La zone ${zoneLabel(z)} compte ${formatNumber(lots.length)} lots tracés dans les données locales. ` +
-      `En voici ${shown.length}. Cliquez sur « Localiser » pour le voir sur la carte, ou cliquez directement sur un lot de la carte.\n\n` +
-      "La disponibilité et le prix des lots ne figurent pas dans les données de démonstration.",
+      `La zone ${zoneLabel(z)} compte ${counts}\n\n` +
+      `En voici ${shown.length}${available ? ", les disponibles d'abord" : ""}. Cliquez sur « Localiser » pour le voir sur la carte. ` +
+      "Les prix par lot ne figurent pas dans les données de démonstration.",
     blocks: [{ type: "lots", zone: card, lots: shown.map(toLotCard), more: lots.length - shown.length }],
+  };
+}
+
+/** "lot 12" named in the message, in a named zone. */
+async function answerNamedLot(z: ZoneSummary, text: string): Promise<ChatAnswer | null> {
+  const m = /\blot (\d+(?: bis)?)\b/.exec(text);
+  if (!m) return null;
+  const lot = (await data.getZoneLots(z.id)).find((l) => normalize(l.num) === m[1]);
+  if (!lot) return { text: `Je ne trouve pas de lot n° ${m[1]} dans la zone ${zoneLabel(z)} (données locales).`, blocks: [] };
+  return describeLot(z, lot);
+}
+
+function describeLot(z: ZoneSummary, lot: Lot): ChatAnswer {
+  const name = lot.num ? `Le lot ${lot.num}` : "Ce lot (sans numéro)";
+  const surface =
+    lot.surface != null
+      ? `${name} de la zone ${zoneLabel(z)} a une surface de ${formatNumber(lot.surface)} m².`
+      : `${name} de la zone ${zoneLabel(z)} n'a pas de surface renseignée.`;
+  const status = lot.status ? ` Il est ${STATUS_FR[lot.status]} ${RULE_NOTE}.` : " Son statut n'est pas renseigné.";
+  return {
+    text: `${surface}${status}\n\nSon prix ne figure pas dans les données de démonstration.`,
+    blocks: [{ type: "lot", zone: toZoneCard(z, null), lot: toLotCard(lot) }],
   };
 }
 
@@ -151,15 +184,7 @@ async function answerSelectedLot(ctx: ChatContext): Promise<ChatAnswer | null> {
   }
   const lot = (await data.getZoneLots(z.id)).find((l) => String(l.id) === String(ctx.lotId));
   if (!lot) return null;
-  const name = lot.num ? `Le lot ${lot.num}` : "Ce lot (sans numéro)";
-  const surface =
-    lot.surface != null
-      ? `${name} de la zone ${zoneLabel(z)} a une surface de ${formatNumber(lot.surface)} m² selon les données locales.`
-      : `${name} de la zone ${zoneLabel(z)} n'a pas de surface renseignée dans les données locales.`;
-  return {
-    text: `${surface}\n\nSon prix et sa disponibilité ne figurent pas dans les données de démonstration.`,
-    blocks: [{ type: "lot", zone: toZoneCard(z, null), lot: toLotCard(lot) }],
-  };
+  return describeLot(z, lot);
 }
 
 const HELP_TEXT =
@@ -168,11 +193,22 @@ const HELP_TEXT =
   "• localiser une zone par son nom (par exemple « Ben Arous » ou « Mghira ») ;\n" +
   "• afficher les lots tracés d'une zone et la surface d'un lot quand elle est connue ;\n" +
   "• répondre sur la zone ou le lot que vous sélectionnez sur la carte.\n\n" +
-  "Les prix, la disponibilité des lots et les procédures viendront avec l'assistant connecté.";
+  "En mode démonstration, je réponds à partir des données locales de l'AFI, sans intelligence artificielle.";
 
 const NOT_IN_DEMO =
-  "Les prix, la disponibilité et l'état des lots ne figurent pas dans les données de démonstration, je ne peux donc pas vous les donner. " +
-  "Pour une information fiable, contactez l'AFI.";
+  "Les prix par lot ne figurent pas dans les données de démonstration. Sélectionnez un lot sur la carte pour voir son statut, " +
+  "et contactez l'AFI pour une confirmation.";
+
+/** Price question about one zone: the published price per m² when afi.sql has one, never availability. */
+function priceNote(z: ZoneSummary, text: string): string {
+  const asksPrice = hasAny(text, ["prix", "tarif", "cout", "combien coute", "dinar", "dt"]);
+  if (!asksPrice) return NOT_IN_DEMO;
+  if (z.price_m2 == null) return `Aucun prix n'est publié pour ${zoneLabel(z)} dans la base AFI. Contactez l'AFI pour le connaître.`;
+  return (
+    `Prix unitaire publié par l'AFI pour ${zoneLabel(z)} : ${formatNumber(z.price_m2)} DT/m² (donnée « prixunitaire » de la base AFI). ` +
+    "Pour un prix définitif, contactez l'AFI."
+  );
+}
 
 // ---------- entry point ----------
 export async function answer(message: string, ctx: ChatContext): Promise<ChatAnswer> {
@@ -184,8 +220,8 @@ export async function answer(message: string, ctx: ChatContext): Promise<ChatAns
   // 1. A zone is named in the message
   const found = text ? await findZones(text) : [];
   if (found.length > 0) {
-    if (asksLots) return answerLots(found[0]);
-    if (found.length === 1) return answerZone(found[0], asksUnknown ? NOT_IN_DEMO : undefined);
+    if (asksLots) return (await answerNamedLot(found[0], text)) ?? answerLots(found[0]);
+    if (found.length === 1) return answerZone(found[0], asksUnknown ? priceNote(found[0], text) : undefined);
     return answerZoneList(found, `J'ai trouvé ${found.length} zones qui correspondent à votre recherche :`);
   }
 
@@ -195,7 +231,13 @@ export async function answer(message: string, ctx: ChatContext): Promise<ChatAns
     if (k) return { text: k.reponse, blocks: [{ type: "source", label: `Réponse validée par l'AFI (base de connaissances n° ${k.id})` }] };
   }
 
-  // 3. Price / availability / status: not in the data
+  // 3. Availability of the selected lot: its status from the local data
+  if (ctx.lotId != null && hasAny(text, ["disponible", "disponibilite", "libre", "statut", "etat", "vendu", "reserve"])) {
+    const a = await answerSelectedLot(ctx);
+    if (a) return a;
+  }
+
+  // 3b. Price / other unknown facts
   if (asksUnknown && !hasAny(text, W.zones)) {
     const k = await knowledge(3);
     return {

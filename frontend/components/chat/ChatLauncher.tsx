@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { useMapStore } from "@/lib/store";
 import ChatPanel from "./ChatPanel";
+import DalilaReaction, { useDalilaReaction } from "./DalilaReaction";
 
 const GREETING_KEY = "dalila.greeting.dismissed";
 
@@ -15,6 +16,7 @@ export default function ChatLauncher() {
   const open = useMapStore((s) => s.panel === "chat");
   const setPanel = useMapStore((s) => s.setPanel);
   const [greeting, setGreeting] = useState(false);
+  const reaction = useDalilaReaction();
   const windowRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(open);
@@ -100,7 +102,7 @@ export default function ChatLauncher() {
       </div>
 
       {/* Greeting hint */}
-      {greeting && !open && (
+      {greeting && !open && !reaction.visible && (
         <div className="dz-greeting fixed bottom-[42px] max-lg:hidden right-[100px] z-[1500] flex items-center gap-2 dz-glass-light rounded-lg rounded-br-xs py-2 pl-3.5 pr-2 text-sm">
           <button type="button" onClick={toggle} className="text-left text-ink">
             <span className="font-bold text-brand-700">Une question ?</span>
@@ -117,6 +119,9 @@ export default function ChatLauncher() {
         </div>
       )}
 
+      {/* Dalila reacts to the zone or lot selected on the map */}
+      <DalilaReaction reaction={reaction} />
+
       {/* Bubble: Dalila's head */}
       <button
         ref={bubbleRef}
@@ -128,6 +133,7 @@ export default function ChatLauncher() {
         className={cn(
           // Glass rim around a solid (opaque) head
           "dz-bubble dz-glass-light fixed bottom-6 right-6 z-[1600] h-[72px] w-[72px] rounded-full p-[6px]",
+          reaction.visible && "dz-bubble-notice",
           open && "max-lg:hidden", // on phone the window is full screen and has its own close button
         )}
       >

@@ -1,29 +1,21 @@
 "use client";
 
-// Floating panel over the map (Accent-style store locator): solid AFI-blue card with a large
-// title, an underlined search field and a divided list. Two views:
-//   - browse: every zone, searchable, filterable, synced with the markers on hover
-//   - zone:   key figures, surface distribution (= the map legend), lots list, selected lot
-// Shows only data we have; nothing is estimated.
-import { useEffect, useMemo, useRef, useState } from "react";
+// Discovery panel, docked on the left of the map (bottom sheet on phones). Two views:
+//   - browse: search + governorate + filters, a calm list of zones
+//   - zone:   essentials first (price, availability, surface), then details on request
+//             (lots, access, services, documents, next official step)
+// Shows only fields the API returns; nothing is estimated. Lot availability uses only the three
+// documented statuses; a missing status is shown as "non renseigné", never as available.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import type { Lot, ZoneId, ZoneSummary } from "@/lib/types";
+import { USE_MOCK } from "@/lib/config";
+import { useAfiContact } from "@/lib/afiContact";
+import type { Lot, ZoneDetail, ZoneId, ZoneSummary } from "@/lib/types";
 import Spinner from "@/components/ui/Spinner";
-import {
-  type SurfaceStats,
-  fmt,
-  formatArea,
-  naturalCompare,
-  normalize,
-  rampColor,
-  surfaceColor,
-  surfaceRank,
-} from "./mapUtils";
+import { type SurfaceStats, STATUS_STYLE, fmt, formatArea, naturalCompare, normalize, statusStyle } from "./mapUtils";
 
-type LotsLoad = { state: "loading" } | { state: "error" } | { state: "ready"; data: Lot[] } | null;
-type Filter = "all" | "lots" | "price";
-type ZoneSort = "name" | "price";
-type LotSort = "num" | "surface";
+type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
+type LotsLoad = Load<Lot[]> | null;
 
 export interface ZonePanelProps {
   mode: "side" | "sheet";
@@ -32,6 +24,7 @@ export interface ZonePanelProps {
   zones: ZoneSummary[];
   zonesWithLots: Set<string> | null;
   selectedZone: ZoneSummary | null;
+  detail: Load<ZoneDetail> | null;
   lots: LotsLoad;
   stats: SurfaceStats | null;
   selectedLot: Lot | null;
@@ -43,22 +36,23 @@ export interface ZonePanelProps {
   onHoverLot: (id: number | string | null) => void;
   onBack: () => void;
   onRetryLots?: () => void;
+  onRetryDetail?: () => void;
+  onAsk: (question: string) => void;
   /** Zones matching the search/filters (null = no search or filter active), mirrored on the map. */
   onFilterChange: (ids: Set<string> | null) => void;
-  /** Distance from the top of the map (the floating header sits above). */
-  top: number;
 }
 
+export const PANEL_WIDTH = 380;
+
 export default function ZonePanel(props: ZonePanelProps) {
-  const { mode, collapsed, onToggle, selectedZone, top } = props;
+  const { mode, collapsed, onToggle, selectedZone } = props;
 
   if (mode === "side" && collapsed) {
     return (
       <button
         type="button"
         onClick={onToggle}
-        style={{ top }}
-        className="dz-panel-in absolute left-3 z-[1000] inline-flex items-center gap-2 rounded-lg py-2 pl-3 pr-4 text-sm font-semibold text-white dz-glass hover:brightness-110"
+        className="dz-panel-in absolute left-3 top-3 z-[1000] inline-flex items-center gap-2 rounded-md border border-line bg-surface py-2 pl-2.5 pr-3.5 text-sm font-semibold text-ink shadow-[var(--shadow-pop)] hover:bg-canvas"
       >
         <Chevron dir="right" /> {selectedZone ? selectedZone.name_fr || selectedZone.name_ar : "Zones industrielles"}
       </button>
@@ -67,23 +61,23 @@ export default function ZonePanel(props: ZonePanelProps) {
 
   return (
     <aside
-      style={mode === "side" ? { top } : undefined}
       aria-label={selectedZone ? `Zone ${selectedZone.name_fr}` : "Liste des zones industrielles"}
       className={cn(
-        "dz-panel dz-glass dz-panel-in absolute z-[1000] flex flex-col overflow-hidden text-white",
+        "dz-panel absolute z-[1000] flex flex-col overflow-hidden bg-surface text-ink",
         mode === "side"
-          ? "bottom-3 left-3 w-[min(340px,calc(100%-24px))] rounded-xl"
-          : cn("inset-x-0 bottom-0 rounded-t-2xl", collapsed ? "max-h-[132px]" : "h-[58%]"),
+          ? "inset-y-0 left-0 border-r border-line"
+          : cn("inset-x-0 bottom-0 rounded-t-xl border-t border-line shadow-[0_-8px_30px_rgb(40_33_20/0.14)]", collapsed ? "max-h-[124px]" : "h-[56%]"),
       )}
+      style={mode === "side" ? { width: PANEL_WIDTH } : undefined}
     >
       {mode === "sheet" && (
         <button
           type="button"
           onClick={onToggle}
           aria-label={collapsed ? "Agrandir le panneau" : "Réduire le panneau"}
-          className="flex h-5 shrink-0 items-center justify-center"
+          className="flex h-6 shrink-0 items-center justify-center"
         >
-          <span className="h-1 w-10 rounded-full bg-white/40" />
+          <span className="h-1 w-10 rounded-full bg-line" />
         </button>
       )}
       {selectedZone ? <ZoneView {...props} zone={selectedZone} /> : <BrowseView {...props} />}
@@ -95,154 +89,155 @@ export default function ZonePanel(props: ZonePanelProps) {
 /* Browse                                                                                      */
 /* ----------------------------------------------------------------------------------------- */
 
-function BrowseView({
-  mode,
-  collapsed,
-  onToggle,
-  zones,
-  zonesWithLots,
-  hoveredZoneId,
-  onSelectZone,
-  onHoverZone,
-  onFilterChange,
-}: ZonePanelProps) {
+function BrowseView({ mode, collapsed, onToggle, zones, zonesWithLots, hoveredZoneId, onSelectZone, onHoverZone, onFilterChange }: ZonePanelProps) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
-  const [sort, setSort] = useState<ZoneSort>("name");
+  const [gouv, setGouv] = useState("");
+  const [priced, setPriced] = useState(false);
+  const [withPlan, setWithPlan] = useState(false);
 
-  const priced = useMemo(() => zones.filter((z) => z.price_m2 != null).length, [zones]);
+  const governorates = useMemo(
+    () => [...new Set(zones.map((z) => z.governorate).filter((g): g is string => !!g))].sort(naturalCompare),
+    [zones],
+  );
   const index = useMemo(
-    () => zones.map((z) => ({ z, key: normalize(`${z.name_fr} ${z.name_ar} ${z.id}`) })),
+    () => zones.map((z) => ({ z, key: normalize(`${z.name_fr} ${z.name_ar ?? ""} ${z.governorate ?? ""} ${z.id}`) })),
     [zones],
   );
 
   const list = useMemo(() => {
-    const q = normalize(query);
-    const words = q ? q.split(" ") : [];
-    const out = index
+    const words = normalize(query).split(" ").filter(Boolean);
+    return index
       .filter(({ z, key }) => {
-        if (filter === "lots" && !zonesWithLots?.has(String(z.id))) return false;
-        if (filter === "price" && z.price_m2 == null) return false;
+        if (gouv && z.governorate !== gouv) return false;
+        if (priced && z.price_m2 == null) return false;
+        if (withPlan && !zonesWithLots?.has(String(z.id))) return false;
         return words.every((w) => key.includes(w));
       })
-      .map(({ z }) => z);
-    out.sort((a, b) =>
-      sort === "price"
-        ? (a.price_m2 ?? Infinity) - (b.price_m2 ?? Infinity) || naturalCompare(a.name_fr, b.name_fr)
-        : naturalCompare(a.name_fr || a.name_ar, b.name_fr || b.name_ar),
-    );
-    return out;
-  }, [index, query, filter, sort, zonesWithLots]);
+      .map(({ z }) => z)
+      .sort((a, b) => naturalCompare(a.name_fr || a.name_ar || "", b.name_fr || b.name_ar || ""));
+  }, [index, query, gouv, priced, withPlan, zonesWithLots]);
 
-  const active = query.trim() !== "" || filter !== "all";
+  const active = query.trim() !== "" || gouv !== "" || priced || withPlan;
   useEffect(() => {
     onFilterChange(active ? new Set(list.map((z) => String(z.id))) : null);
   }, [active, list, onFilterChange]);
   useEffect(() => () => onFilterChange(null), [onFilterChange]); // leaving the list view shows every zone
 
+  const hidden = mode === "sheet" && collapsed;
+  const clearAll = () => {
+    setQuery("");
+    setGouv("");
+    setPriced(false);
+    setWithPlan(false);
+  };
+
   return (
     <>
-      <header className={cn("shrink-0 px-5", mode === "side" ? "pt-5" : "pt-1")}>
+      <header className={cn("shrink-0 px-5", mode === "side" ? "pt-5" : "pt-0")}>
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/55">AFI · Tunisie</p>
-            <h2 className="mt-1 text-[26px] font-light uppercase leading-[1.02] tracking-tight">
-              Zones
-              <br />
-              industrielles
-            </h2>
+          <div className="min-w-0">
+            <h2 className="text-[19px] font-semibold leading-tight text-ink">Zones industrielles</h2>
+            <p className="mt-1 text-[13px] text-ink-muted">
+              {fmt.format(zones.length)} zones sur la carte
+              {zonesWithLots ? ` · ${fmt.format(zonesWithLots.size)} avec plan des lots` : ""}
+            </p>
           </div>
           {mode === "side" && <CollapseButton onClick={onToggle} />}
         </div>
-
-        {!(mode === "sheet" && collapsed) && (
-          <dl className="mt-4 grid grid-cols-3 border-y border-white/15 py-2.5">
-            <Stat value={fmt.format(zones.length)} label="zones" />
-            <Stat value={zonesWithLots ? fmt.format(zonesWithLots.size) : "—"} label="plans de lots" />
-            <Stat value={fmt.format(priced)} label="prix publiés" />
-          </dl>
-        )}
+        <div className="mt-4">
+          <SearchField value={query} onChange={setQuery} placeholder="Nom de zone ou gouvernorat · ابحث" onFocus={collapsed ? onToggle : undefined} />
+        </div>
       </header>
 
-      <div className={cn("shrink-0 px-5", mode === "sheet" && collapsed ? "pb-3 pt-1" : "pt-3")}>
-        <SearchField value={query} onChange={setQuery} placeholder="Rechercher une zone · ابحث" onFocus={collapsed ? onToggle : undefined} />
-        {!(mode === "sheet" && collapsed) && (
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <div className="flex gap-1" role="group" aria-label="Filtrer">
-              <Chip active={filter === "all"} onClick={() => setFilter("all")}>Toutes</Chip>
-              <Chip active={filter === "lots"} onClick={() => setFilter("lots")} disabled={!zonesWithLots}>
-                Plan des lots
-              </Chip>
-              <Chip active={filter === "price"} onClick={() => setFilter("price")}>Prix publié</Chip>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSort((s) => (s === "name" ? "price" : "name"))}
-              className="shrink-0 text-[11px] font-medium text-white/60 underline-offset-2 hover:text-white hover:underline"
-              title="Changer le tri"
-            >
-              {sort === "name" ? "A → Z" : "Prix ↑"}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {!(mode === "sheet" && collapsed) && (
+      {!hidden && (
         <>
-          <ul
-            className={cn("dz-scroll mt-2 min-h-0 flex-1 overflow-y-auto px-2", mode === "sheet" && "pb-20")}
-            onMouseLeave={() => onHoverZone(null)}>
+          <div className="flex shrink-0 flex-wrap items-center gap-2 px-5 pt-3">
+            {governorates.length > 0 && (
+              <select
+                value={gouv}
+                onChange={(e) => setGouv(e.target.value)}
+                aria-label="Gouvernorat"
+                className={cn(
+                  "h-8 max-w-[11rem] rounded-md border bg-surface px-2 text-[13px] text-ink focus:border-brand-600 focus:outline-none",
+                  gouv ? "border-brand-600" : "border-line",
+                )}
+              >
+                <option value="">Tous les gouvernorats</option>
+                {governorates.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            )}
+            <Toggle active={priced} onClick={() => setPriced((v) => !v)}>
+              Prix publié
+            </Toggle>
+            {zonesWithLots && (
+              <Toggle active={withPlan} onClick={() => setWithPlan((v) => !v)}>
+                Plan des lots
+              </Toggle>
+            )}
+          </div>
+
+          <ul className={cn("dz-scroll mt-3 min-h-0 flex-1 overflow-y-auto border-t border-line", mode === "sheet" && "pb-24")} onMouseLeave={() => onHoverZone(null)}>
             {list.map((z) => {
               const id = String(z.id);
-              const hasLots = !!zonesWithLots?.has(id);
               return (
-                <li key={id} className="border-b border-white/10 last:border-0">
+                <li key={id} className="border-b border-line/70">
                   <button
                     type="button"
                     onClick={() => onSelectZone(z.id)}
                     onMouseEnter={() => onHoverZone(z.id)}
                     onFocus={() => onHoverZone(z.id)}
                     className={cn(
-                      "group flex w-full flex-col gap-0.5 rounded-md px-3 py-2.5 text-left transition-colors",
-                      String(hoveredZoneId) === id ? "bg-white/12" : "hover:bg-white/8",
+                      "group grid w-full grid-cols-[1fr_auto] items-center gap-x-3 px-5 py-3 text-left transition-colors",
+                      String(hoveredZoneId) === id ? "bg-subtle" : "hover:bg-canvas",
                     )}
                   >
-                    <span className="flex items-baseline justify-between gap-3">
-                      <span className="truncate text-[13px] font-bold uppercase tracking-wide">{z.name_fr || z.name_ar}</span>
-                      {z.name_fr && z.name_ar && (
-                        <span dir="rtl" lang="ar" className="shrink-0 truncate text-xs text-white/60">
-                          {z.name_ar}
-                        </span>
-                      )}
-                    </span>
-                    <span className="flex items-center gap-2 text-[11px] text-white/65">
-                      <span>{z.price_m2 != null ? `${fmt.format(z.price_m2)} DT/m²` : "Prix non publié"}</span>
-                      {hasLots && (
-                        <span className="inline-flex items-center gap-1 text-white/80">
-                          <span className="h-1.5 w-1.5 rounded-full bg-sky" /> Plan des lots
-                        </span>
-                      )}
-                      <span className="ml-auto opacity-0 transition-opacity group-hover:opacity-100">
-                        <Chevron dir="right" small />
+                    <span className="min-w-0">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="truncate text-[14px] font-semibold text-ink">{z.name_fr || z.name_ar}</span>
+                        {z.name_fr && z.name_ar && (
+                          <span dir="rtl" lang="ar" className="shrink-0 truncate text-[13px] text-ink-muted">
+                            {z.name_ar}
+                          </span>
+                        )}
                       </span>
+                      <span className="mt-0.5 flex items-center gap-2 text-[12px] text-ink-muted">
+                        {z.governorate && <span>{z.governorate}</span>}
+                        {z.governorate && <span aria-hidden>·</span>}
+                        <span className={z.price_m2 != null ? "font-medium text-ink" : ""}>
+                          {z.price_m2 != null ? `${fmt.format(z.price_m2)} DT/m²` : "Prix non publié"}
+                        </span>
+                        {zonesWithLots?.has(id) && (
+                          <span className="inline-flex items-center gap-1" title="Plan des lots disponible">
+                            <span className="h-1.5 w-1.5 rounded-full bg-sky" aria-hidden /> plan
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <span className="text-ink-faint opacity-0 transition-opacity group-hover:opacity-100">
+                      <Chevron dir="right" small />
                     </span>
                   </button>
                 </li>
               );
             })}
             {list.length === 0 && (
-              <li className="px-3 py-8 text-center text-sm text-white/70">
-                Aucune zone ne correspond.
+              <li className="px-5 py-10 text-center text-sm text-ink-muted">
+                Aucune zone ne correspond à ces critères.
                 <br />
-                <button type="button" className="mt-2 underline" onClick={() => { setQuery(""); setFilter("all"); }}>
-                  Effacer la recherche
+                <button type="button" className="mt-2 font-medium text-brand-700 underline-offset-2 hover:underline" onClick={clearAll}>
+                  Effacer les filtres
                 </button>
               </li>
             )}
           </ul>
-          <footer className={cn("shrink-0 border-t border-white/15 px-5 py-2.5 text-[11px] text-white/55", mode === "sheet" && "pr-24")}>
-            {fmt.format(list.length)} {list.length > 1 ? "zones affichées" : "zone affichée"} · cliquez pour voir les lots
-          </footer>
+          <Provenance className={mode === "sheet" ? "pr-24" : undefined}>
+            {fmt.format(list.length)} {list.length > 1 ? "zones" : "zone"}
+            {active ? " correspondent" : ""} · choisissez une zone pour voir ses lots
+          </Provenance>
         </>
       )}
     </>
@@ -250,36 +245,296 @@ function BrowseView({
 }
 
 /* ----------------------------------------------------------------------------------------- */
-/* Zone detail                                                                                 */
+/* Zone                                                                                        */
 /* ----------------------------------------------------------------------------------------- */
 
-function ZoneView({
-  mode,
-  collapsed,
-  onToggle,
-  zone,
+const SERVICE_LABEL: Record<string, string> = {
+  bank: "Banque",
+  clinique: "Clinique",
+  college: "Collège",
+  ecole: "École",
+  faculte: "Faculté",
+  hospital: "Hôpital",
+  hotel: "Hôtel",
+  lycee: "Lycée",
+  parking: "Parking",
+  poste: "Poste",
+  restaurant: "Restaurant",
+};
+
+function ZoneView(props: ZonePanelProps & { zone: ZoneSummary }) {
+  const { mode, collapsed, onToggle, zone, detail, lots, stats, selectedLot, onBack, onAsk, onSelectLot, onRetryDetail } = props;
+  const d = detail?.state === "ready" ? detail.data : null;
+  const lotData = useMemo(() => (lots?.state === "ready" ? lots.data : []), [lots]);
+  const hidden = mode === "sheet" && collapsed;
+  const name = zone.name_fr || zone.name_ar || "";
+  const lat = d?.lat ?? zone.lat;
+  const lng = d?.lng ?? zone.lng;
+
+  return (
+    <>
+      <header className={cn("shrink-0 border-b border-line px-5 pb-4", mode === "side" ? "pt-4" : "pt-0")}>
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={onBack}
+            className="-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[13px] font-medium text-ink-muted hover:bg-subtle hover:text-ink"
+          >
+            <Chevron dir="left" small /> Toutes les zones
+          </button>
+          {mode === "side" && <CollapseButton onClick={onToggle} />}
+        </div>
+        <div className="mt-2 flex items-baseline justify-between gap-3">
+          <h2 className="min-w-0 text-[21px] font-semibold leading-tight text-ink">{name}</h2>
+          {zone.name_fr && zone.name_ar && (
+            <p dir="rtl" lang="ar" className="shrink-0 text-[15px] text-ink-muted">
+              {zone.name_ar}
+            </p>
+          )}
+        </div>
+        {(zone.governorate || d?.governorate) && (
+          <p className="mt-0.5 text-[13px] text-ink-muted">Gouvernorat de {zone.governorate || d?.governorate}</p>
+        )}
+
+        {!hidden && (
+          <div className="mt-4 flex gap-2">
+            <button
+              type="button"
+              onClick={() => onAsk(`Que savez-vous sur ${name} ?`)}
+              className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-md bg-brand-700 px-3 text-[13px] font-semibold text-white hover:bg-brand-800"
+            >
+              <DalilaDot /> Demander à Dalila
+            </button>
+            <a
+              href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line px-3 text-[13px] font-medium text-ink hover:bg-canvas"
+            >
+              Itinéraire <span aria-hidden>↗</span>
+            </a>
+          </div>
+        )}
+      </header>
+
+      {!hidden && (
+        <div className={cn("dz-scroll min-h-0 flex-1 overflow-y-auto", mode === "sheet" && "pb-24")}>
+          {/* Essentials */}
+          <section className="px-5 py-4" aria-label="L'essentiel">
+            <dl className="grid grid-cols-3 gap-3">
+              <Fact label="Prix" value={zone.price_m2 != null ? fmt.format(zone.price_m2) : "—"} unit={zone.price_m2 != null ? "DT/m²" : "non publié"} />
+              <Fact
+                label="Lots disponibles"
+                value={d ? fmt.format(d.lots.available) : detail?.state === "loading" ? "…" : "—"}
+                unit={d ? `sur ${fmt.format(d.lots.total)} lots` : undefined}
+                strong={!!d && d.lots.available > 0}
+              />
+              <Fact
+                label="Surface"
+                value={d?.surface_total_m2 ? formatArea(d.surface_total_m2) : detail?.state === "loading" ? "…" : "—"}
+                unit={d?.surface_amenagee_m2 ? `${formatArea(d.surface_amenagee_m2)} aménagés` : d?.surface_total_m2 ? "totale" : undefined}
+              />
+            </dl>
+            {d && d.lots.total > 0 && <AvailabilityBar counts={d.lots} />}
+            {detail?.state === "error" && (
+              <p className="mt-3 text-[13px] text-danger">
+                {detail.message}{" "}
+                {onRetryDetail && (
+                  <button type="button" onClick={onRetryDetail} className="font-medium underline">
+                    Réessayer
+                  </button>
+                )}
+              </p>
+            )}
+          </section>
+
+          {/* Selected lot */}
+          {selectedLot && <SelectedLot lot={selectedLot} lots={lotData} stats={stats} zoneName={name} onAsk={onAsk} onClear={() => onSelectLot(null)} />}
+
+          <Section title="Lots" count={lots?.state === "ready" ? lotData.length : undefined} defaultOpen>
+            <LotList {...props} data={lotData} />
+          </Section>
+
+          <Section title="Accès et infrastructures" count={d?.amenities.length} loading={detail?.state === "loading"}>
+            {d && d.amenities.length > 0 ? (
+              <ul className="space-y-2">
+                {d.amenities.map((a, i) => (
+                  <li key={i} className="flex items-baseline justify-between gap-3 text-[13px]">
+                    <span className="min-w-0">
+                      <span className="font-medium text-ink">{a.kind_fr ?? a.label_fr ?? "Équipement"}</span>
+                      {a.kind_fr && a.label_fr && <span className="text-ink-muted"> · {a.label_fr}</span>}
+                    </span>
+                    <span className="shrink-0 tabular-nums text-ink-muted">{a.value ?? (a.distance != null ? `${fmt.format(a.distance)} ${a.unit ?? ""}` : "")}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              d && <Empty>Aucune information d&apos;accès dans la base AFI pour cette zone.</Empty>
+            )}
+          </Section>
+
+          <Section title="Services à proximité" count={d ? nearestServices(d).length : undefined} loading={detail?.state === "loading"}>
+            {d && nearestServices(d).length > 0 ? (
+              <ul className="space-y-2">
+                {nearestServices(d).map((s) => (
+                  <li key={s.category} className="flex items-baseline justify-between gap-3 text-[13px]">
+                    <span className="min-w-0 truncate">
+                      <span className="font-medium text-ink">{SERVICE_LABEL[s.category] ?? s.category}</span>
+                      {s.name && <span className="text-ink-muted"> · {s.name}</span>}
+                    </span>
+                    <span className="shrink-0 tabular-nums text-ink-muted">
+                      {s.distance_km != null ? `${s.distance_km.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              d && <Empty>Aucun service répertorié autour de cette zone.</Empty>
+            )}
+          </Section>
+
+          <Section title="Documents officiels" count={d?.documents.length} loading={detail?.state === "loading"}>
+            {d && d.documents.length > 0 ? (
+              <ul className="space-y-1.5">
+                {d.documents.map((doc) => (
+                  <li key={doc.url}>
+                    <a href={doc.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-[13px] font-medium text-brand-700 underline-offset-2 hover:underline">
+                      <DocIcon /> {doc.title} <span aria-hidden>↗</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              d && (
+                <Empty>
+                  {USE_MOCK
+                    ? "En mode démo, les documents ne sont pas disponibles : le serveur AFI les fournit (cahiers des charges scannés)."
+                    : "Aucun document publié pour cette zone."}
+                </Empty>
+              )
+            )}
+          </Section>
+
+          <NextStep zoneName={name} onAsk={onAsk} />
+
+          <Provenance>
+            {USE_MOCK ? "Démo : données locales extraites de la base AFI (non mises à jour)." : "Données de la base AFI, via le serveur Dalila."}
+          </Provenance>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** "disponible" -> "disponibles" (not "aux enchères") */
+const plural = (label: string, n: number) => (n > 1 && !label.endsWith("s") ? `${label}s` : label);
+
+function nearestServices(d: ZoneDetail) {
+  // Services are sorted by category then distance: keep the nearest one per category.
+  const seen = new Set<string>();
+  return d.services.filter((s) => (seen.has(s.category) ? false : (seen.add(s.category), true)));
+}
+
+function AvailabilityBar({ counts }: { counts: ZoneDetail["lots"] }) {
+  const parts = (["available", "auction", "unavailable"] as const).filter((k) => counts[k] > 0);
+  return (
+    <div className="mt-4">
+      <div className="flex h-2 overflow-hidden rounded-full bg-subtle" role="img" aria-label="Répartition des lots par statut">
+        {parts.map((k) => (
+          <span key={k} style={{ width: `${(counts[k] / counts.total) * 100}%`, background: STATUS_STYLE[k].fill }} />
+        ))}
+      </div>
+      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-muted">
+        {parts.map((k) => (
+          <span key={k} className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full" style={{ background: STATUS_STYLE[k].fill }} />
+            {fmt.format(counts[k])} {plural(STATUS_STYLE[k].label.toLowerCase(), counts[k])}
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
+function SelectedLot({
+  lot,
+  lots,
+  stats,
+  zoneName,
+  onAsk,
+  onClear,
+}: {
+  lot: Lot;
+  lots: Lot[];
+  stats: SurfaceStats | null;
+  zoneName: string;
+  onAsk: (q: string) => void;
+  onClear: () => void;
+}) {
+  const st = statusStyle(lot.status);
+  const name = lot.num ? `Lot ${lot.num}` : "Lot sans numéro";
+  const share = lot.surface != null && stats?.total ? (lot.surface / stats.total) * 100 : null;
+  return (
+    <section className="mx-5 mb-4 border-l-[3px] border-accent bg-accent-soft/60 px-4 py-3" aria-label="Lot sélectionné">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="dz-eyebrow">Lot sélectionné</p>
+          <p className="mt-0.5 text-[18px] font-semibold leading-tight text-ink">{name}</p>
+        </div>
+        <button type="button" onClick={onClear} aria-label="Désélectionner le lot" className="grid h-8 w-8 place-items-center rounded-md text-ink-muted hover:bg-white hover:text-ink">
+          ✕
+        </button>
+      </div>
+      <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+        <div>
+          <dt className="sr-only">Surface</dt>
+          <dd className="font-medium tabular-nums text-ink">{lot.surface != null ? formatArea(lot.surface) : "Surface non renseignée"}</dd>
+        </div>
+        <div>
+          <dt className="sr-only">Statut</dt>
+          <dd className="inline-flex items-center gap-1.5 font-medium" style={{ color: st.text }}>
+            <span className="h-2 w-2 rounded-full" style={{ background: st.fill, boxShadow: "inset 0 0 0 1px rgb(0 0 0 / 0.15)" }} />
+            {st.label}
+          </dd>
+        </div>
+        {share != null && lots.length > 1 && (
+          <div className="text-ink-muted">{share.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} % de la surface lotie</div>
+        )}
+        {!lot.coordinates && <div className="text-ink-muted">Pas de tracé sur le plan</div>}
+      </dl>
+      <button
+        type="button"
+        onClick={() => onAsk(lot.num ? `Le lot ${lot.num} à ${zoneName} est-il disponible ?` : `Quels lots sont disponibles à ${zoneName} ?`)}
+        className="mt-3 inline-flex items-center gap-2 text-[13px] font-semibold text-brand-700 underline-offset-2 hover:underline"
+      >
+        <DalilaDot /> Poser une question sur ce lot
+      </button>
+    </section>
+  );
+}
+
+function LotList({
+  data,
   lots,
   stats,
   selectedLot,
   hoveredLotId,
   onSelectLot,
   onHoverLot,
-  onBack,
   onRetryLots,
-}: ZonePanelProps & { zone: ZoneSummary }) {
+}: ZonePanelProps & { data: Lot[] }) {
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<LotSort>("num");
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [sort, setSort] = useState<"num" | "surface">("num");
   const listRef = useRef<HTMLUListElement>(null);
-  const data = useMemo(() => (lots?.state === "ready" ? lots.data : []), [lots]);
+  const available = useMemo(() => data.filter((l) => l.status === "available").length, [data]);
 
   const list = useMemo(() => {
     const q = normalize(query);
-    const out = data.filter((l) => !q || normalize(l.num).includes(q));
-    out.sort((a, b) =>
-      sort === "surface" ? (b.surface ?? -1) - (a.surface ?? -1) || naturalCompare(a.num, b.num) : naturalCompare(a.num, b.num),
-    );
+    const out = data.filter((l) => (!q || normalize(l.num).includes(q)) && (!onlyAvailable || l.status === "available"));
+    out.sort((a, b) => (sort === "surface" ? (b.surface ?? -1) - (a.surface ?? -1) || naturalCompare(a.num, b.num) : naturalCompare(a.num, b.num)));
     return out;
-  }, [data, query, sort]);
+  }, [data, query, onlyAvailable, sort]);
 
   // A lot clicked on the map (or chosen in the chat) scrolls into view in the list.
   useEffect(() => {
@@ -288,200 +543,108 @@ function ZoneView({
     el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [selectedLot]);
 
-  const hidden = mode === "sheet" && collapsed;
-  const maxSurface = stats?.max ?? 0;
+  if (lots?.state === "loading")
+    return (
+      <p className="flex items-center gap-2 py-2 text-[13px] text-ink-muted">
+        <Spinner size="sm" /> Chargement des lots…
+      </p>
+    );
+  if (lots?.state === "error")
+    return (
+      <p className="py-2 text-[13px] text-danger">
+        {lots.message}{" "}
+        {onRetryLots && (
+          <button type="button" onClick={onRetryLots} className="font-medium underline">
+            Réessayer
+          </button>
+        )}
+      </p>
+    );
+  if (!data.length) return <Empty>Aucun lot n&apos;est enregistré pour cette zone. Demandez à Dalila ou contactez l&apos;AFI.</Empty>;
 
+  const max = stats?.max ?? 0;
   return (
     <>
-      <header className={cn("shrink-0 px-5", mode === "side" ? "pt-4" : "pt-1")}>
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={onBack}
-            className="-ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/60 hover:text-white"
-          >
-            <Chevron dir="left" small /> Toutes les zones
-          </button>
-          {mode === "side" && <CollapseButton onClick={onToggle} />}
-        </div>
-        <h2 className="mt-2 text-[24px] font-light uppercase leading-[1.05] tracking-tight">{zone.name_fr || zone.name_ar}</h2>
-        {zone.name_fr && zone.name_ar && (
-          <p dir="rtl" lang="ar" className="mt-0.5 text-right text-sm text-white/70">
-            {zone.name_ar}
-          </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {available > 0 && (
+          <Toggle active={onlyAvailable} onClick={() => setOnlyAvailable((v) => !v)}>
+            Disponibles ({fmt.format(available)})
+          </Toggle>
         )}
-      </header>
-
-      {!hidden && (
-        <div className={cn("dz-scroll mt-3 min-h-0 flex-1 overflow-y-auto", mode === "sheet" && "pb-20")}>
-          {/* Key figures */}
-          <dl className="mx-5 grid grid-cols-2 overflow-hidden rounded-lg border border-white/15 bg-white/[0.06] [&>div]:border-white/12 [&>div:nth-child(-n+2)]:border-b [&>div:nth-child(odd)]:border-r">
-            <Figure label="Prix" value={zone.price_m2 != null ? `${fmt.format(zone.price_m2)}` : "—"} unit={zone.price_m2 != null ? "DT/m²" : "non publié"} />
-            <Figure
-              label="Lots tracés"
-              value={lots?.state === "ready" ? fmt.format(stats?.shapes ?? 0) : "…"}
-              unit={stats && stats.withSurface < stats.shapes ? `${fmt.format(stats.withSurface)} avec surface` : undefined}
-            />
-            <Figure label="Surface des lots" value={stats?.withSurface ? formatArea(stats.total) : "—"} unit={stats?.withSurface ? "cumulée" : undefined} />
-            <Figure label="Lot médian" value={stats?.withSurface ? formatArea(stats.median) : "—"} unit={stats?.withSurface ? `${formatArea(stats.min)} – ${formatArea(stats.max)}` : undefined} />
-          </dl>
-
-          <a
-            href={`https://www.google.com/maps/search/?api=1&query=${zone.lat},${zone.lng}`}
-            target="_blank"
-            rel="noreferrer"
-            className="mx-5 mt-2 inline-flex items-center gap-1 text-[11px] text-white/60 hover:text-white"
-          >
-            {zone.lat.toFixed(4)}, {zone.lng.toFixed(4)} · Itinéraire ↗
-          </a>
-
-          {/* Distribution = legend of the lot colors on the map */}
-          {stats && stats.withSurface > 0 && (
-            <section className="mx-5 mt-4" aria-label="Répartition des surfaces">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/55">Répartition des surfaces</p>
-              <div className="mt-2 flex h-12 items-end gap-1">
-                {stats.counts.map((c, i) => (
-                  <div key={i} className="flex h-full flex-1 flex-col justify-end" title={`${fmt.format(c)} lots ≤ ${formatArea(stats.breaks[i])}`}>
-                    <div
-                      className="rounded-t-sm"
-                      style={{
-                        height: `${Math.max(6, (c / Math.max(...stats.counts)) * 100)}%`,
-                        background: rampColor(i, stats.breaks.length),
-                        boxShadow: "inset 0 0 0 1px rgb(255 255 255 / 0.35)",
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="mt-1 flex justify-between text-[10px] text-white/55">
-                <span>{formatArea(stats.min)}</span>
-                <span>{formatArea(stats.max)}</span>
-              </div>
-            </section>
-          )}
-
-          {/* Selected lot */}
-          {selectedLot && (
-            <section className="mx-5 mt-4 rounded-lg bg-accent p-3 shadow-lg">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/75">Lot sélectionné</p>
-                  <p className="mt-0.5 text-xl font-bold leading-tight">
-                    {selectedLot.num ? `Lot ${selectedLot.num}` : "Lot sans numéro"}
-                  </p>
-                </div>
-                <button type="button" onClick={() => onSelectLot(null)} aria-label="Désélectionner le lot" className="rounded p-1 text-white/80 hover:bg-white/15 hover:text-white">
-                  ✕
-                </button>
-              </div>
-              <dl className="mt-2 grid grid-cols-3 gap-2 text-[11px]">
-                <MiniFigure label="Surface" value={selectedLot.surface != null ? formatArea(selectedLot.surface) : "n.c."} />
-                <MiniFigure
-                  label="Rang"
-                  value={(() => {
-                    const r = surfaceRank(selectedLot, data);
-                    return r && stats ? `${r}ᵉ / ${stats.withSurface}` : "—";
-                  })()}
-                />
-                <MiniFigure
-                  label="Part"
-                  value={selectedLot.surface != null && stats?.total ? `${((selectedLot.surface / stats.total) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %` : "—"}
-                />
-              </dl>
-            </section>
-          )}
-
-          {/* Lots */}
-          <section className="mt-4" aria-label="Lots">
-            <div className="flex items-center justify-between px-5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/55">Lots</p>
-              {data.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setSort((s) => (s === "num" ? "surface" : "num"))}
-                  className="text-[11px] font-medium text-white/60 hover:text-white hover:underline"
-                >
-                  {sort === "num" ? "Par numéro" : "Plus grands d'abord"}
-                </button>
-              )}
-            </div>
-
-            {lots?.state === "loading" && (
-              <p className="flex items-center gap-2 px-5 py-6 text-sm text-white/70">
-                <Spinner size="sm" /> Chargement des lots…
-              </p>
-            )}
-            {lots?.state === "error" && (
-              <p className="px-5 py-4 text-sm text-white/80">
-                Les lots n&apos;ont pas pu être chargés.{" "}
-                {onRetryLots && (
-                  <button type="button" onClick={onRetryLots} className="underline">
-                    Réessayer
-                  </button>
+        <button type="button" onClick={() => setSort((s) => (s === "num" ? "surface" : "num"))} className="text-[12px] font-medium text-ink-muted hover:text-ink">
+          Tri : {sort === "num" ? "numéro" : "surface"}
+        </button>
+        {data.length > 8 && (
+          <div className="ml-auto w-28">
+            <SearchField value={query} onChange={setQuery} placeholder="N° de lot" small />
+          </div>
+        )}
+      </div>
+      <ul ref={listRef} className="-mx-2 mt-2" onMouseLeave={() => onHoverLot(null)}>
+        {list.map((l) => {
+          const id = String(l.id);
+          const sel = selectedLot && String(selectedLot.id) === id;
+          const hov = String(hoveredLotId) === id;
+          const st = statusStyle(l.status);
+          return (
+            <li key={id} data-lot={id}>
+              <button
+                type="button"
+                onClick={() => onSelectLot(sel ? null : l.id)}
+                onMouseEnter={() => onHoverLot(l.id)}
+                onFocus={() => onHoverLot(l.id)}
+                aria-pressed={!!sel}
+                className={cn(
+                  "grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-2.5 rounded-md px-2 py-2 text-left text-[13px] transition-colors",
+                  sel ? "bg-accent-soft" : hov ? "bg-subtle" : "hover:bg-canvas",
                 )}
-              </p>
-            )}
-            {lots?.state === "ready" && data.length === 0 && (
-              <p className="px-5 py-4 text-sm leading-relaxed text-white/70">
-                Aucun tracé de lot n&apos;est disponible pour cette zone. Demandez à Dalila pour plus d&apos;informations.
-              </p>
-            )}
+              >
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: st.fill, boxShadow: "inset 0 0 0 1px rgb(0 0 0 / 0.18)" }} title={st.label} />
+                <span className="min-w-0 truncate">
+                  <span className={cn("font-medium", sel ? "text-accent" : "text-ink")}>{l.num ? `Lot ${l.num}` : "Sans numéro"}</span>
+                  {!l.coordinates && <span className="text-[12px] text-ink-muted"> · sans tracé</span>}
+                </span>
+                <span className={cn("tabular-nums", l.surface == null ? "text-ink-faint" : "text-ink-muted")}>
+                  {l.surface != null ? formatArea(l.surface) : "n.c."}
+                </span>
+                {max > 0 && l.surface != null && (
+                  <span className="col-start-2 col-end-4 mt-1 h-[2px] overflow-hidden rounded bg-subtle">
+                    <span className="block h-full rounded bg-brand-200" style={{ width: `${(l.surface / max) * 100}%` }} />
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+        {list.length === 0 && <li className="px-2 py-3 text-[13px] text-ink-muted">Aucun lot ne correspond.</li>}
+      </ul>
+    </>
+  );
+}
 
-            {data.length > 8 && (
-              <div className="px-5 pt-2">
-                <SearchField value={query} onChange={setQuery} placeholder="N° de lot" small />
-              </div>
-            )}
-
-            {data.length > 0 && (
-              <ul ref={listRef} className="mt-1 px-2 pb-3" onMouseLeave={() => onHoverLot(null)}>
-                {list.map((l) => {
-                  const id = String(l.id);
-                  const sel = selectedLot && String(selectedLot.id) === id;
-                  const hov = String(hoveredLotId) === id;
-                  return (
-                    <li key={id} data-lot={id}>
-                      <button
-                        type="button"
-                        onClick={() => onSelectLot(sel ? null : l.id)}
-                        onMouseEnter={() => onHoverLot(l.id)}
-                        onFocus={() => onHoverLot(l.id)}
-                        aria-pressed={!!sel}
-                        className={cn(
-                          "grid w-full grid-cols-[1fr_auto] items-center gap-x-3 rounded-md px-3 py-1.5 text-left text-[12px] transition-colors",
-                          sel ? "bg-accent" : hov ? "bg-white/12" : "hover:bg-white/8",
-                        )}
-                      >
-                        <span className="flex items-center gap-2 truncate">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-[3px] ring-1 ring-white/40"
-                            style={{ background: sel ? "#fff" : surfaceColor(l.surface, stats?.breaks ?? []) }}
-                          />
-                          <span className="truncate font-semibold">{l.num ? `Lot ${l.num}` : "Sans numéro"}</span>
-                          {!l.coordinates && <span className="text-[10px] text-white/50">(sans tracé)</span>}
-                        </span>
-                        <span className={cn("tabular-nums", l.surface == null && "text-white/45")}>
-                          {l.surface != null ? formatArea(l.surface) : "n.c."}
-                        </span>
-                        {maxSurface > 0 && (
-                          <span className="col-span-2 mt-1 h-[2px] overflow-hidden rounded bg-white/10">
-                            <span
-                              className="block h-full rounded bg-white/50"
-                              style={{ width: `${((l.surface ?? 0) / maxSurface) * 100}%` }}
-                            />
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-                {list.length === 0 && <li className="px-3 py-4 text-sm text-white/70">Aucun lot ne correspond.</li>}
-              </ul>
-            )}
-          </section>
+function NextStep({ zoneName, onAsk }: { zoneName: string; onAsk: (q: string) => void }) {
+  const contact = useAfiContact();
+  return (
+    <Section title="Prochaine étape" defaultOpen>
+      <p className="text-[13px] leading-relaxed text-ink">
+        La disponibilité d&apos;un lot, son prix définitif et les conditions d&apos;attribution se confirment auprès de l&apos;AFI.
+      </p>
+      {contact && (
+        <div className="mt-3 border-l-2 border-line pl-3">
+          <p dir="auto" className="whitespace-pre-line text-[13px] leading-relaxed text-ink-muted">
+            {contact.text.replace(/\n{2,}/g, "\n")}
+          </p>
+          <p className="mt-1.5 text-[11px] text-ink-muted">Source : réponse validée par l&apos;AFI (base de connaissances n° {contact.id})</p>
         </div>
       )}
-    </>
+      <button
+        type="button"
+        onClick={() => onAsk(`Quelles sont les démarches pour obtenir un lot à ${zoneName} ?`)}
+        className="mt-3 inline-flex items-center gap-2 text-[13px] font-semibold text-brand-700 underline-offset-2 hover:underline"
+      >
+        <DalilaDot /> Demander les démarches à Dalila
+      </button>
+    </Section>
   );
 }
 
@@ -489,32 +652,54 @@ function ZoneView({
 /* Small parts                                                                                 */
 /* ----------------------------------------------------------------------------------------- */
 
-function Stat({ value, label }: { value: string; label: string }) {
+function Section({
+  title,
+  count,
+  loading,
+  defaultOpen,
+  children,
+}: {
+  title: string;
+  count?: number;
+  loading?: boolean;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="px-1 first:pl-0">
-      <dd className="text-lg font-bold leading-none tabular-nums">{value}</dd>
-      <dt className="mt-1 text-[10px] uppercase tracking-wider text-white/55">{label}</dt>
+    <details open={defaultOpen} className="group border-t border-line">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3.5 text-[14px] font-semibold text-ink hover:bg-canvas [&::-webkit-details-marker]:hidden">
+        <span>
+          {title}
+          {count != null && <span className="ml-1.5 font-normal text-ink-muted">{fmt.format(count)}</span>}
+        </span>
+        <span className="flex items-center gap-2 text-ink-muted">
+          {loading && <Spinner size="sm" />}
+          <span className="transition-transform group-open:rotate-90">
+            <Chevron dir="right" small />
+          </span>
+        </span>
+      </summary>
+      <div className="px-5 pb-4">{children}</div>
+    </details>
+  );
+}
+
+function Fact({ label, value, unit, strong }: { label: string; value: string; unit?: string; strong?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[12px] text-ink-muted">{label}</dt>
+      <dd className={cn("mt-0.5 text-[19px] font-semibold leading-tight tabular-nums", strong ? "text-success" : "text-ink")}>{value}</dd>
+      {unit && <dd className="truncate text-[12px] text-ink-muted">{unit}</dd>}
     </div>
   );
 }
 
-function Figure({ label, value, unit }: { label: string; value: string; unit?: string }) {
-  return (
-    <div className="px-3 py-2.5">
-      <dt className="text-[10px] uppercase tracking-wider text-white/55">{label}</dt>
-      <dd className="mt-0.5 text-base font-bold leading-tight tabular-nums">{value}</dd>
-      {unit && <dd className="truncate text-[10px] text-white/60">{unit}</dd>}
-    </div>
-  );
+function Empty({ children }: { children: ReactNode }) {
+  return <p className="text-[13px] leading-relaxed text-ink-muted">{children}</p>;
 }
 
-function MiniFigure({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-white/75">{label}</dt>
-      <dd className="font-bold tabular-nums">{value}</dd>
-    </div>
-  );
+function Provenance({ children, className }: { children: ReactNode; className?: string }) {
+  return <p className={cn("shrink-0 border-t border-line px-5 py-2.5 text-[11px] text-ink-muted", className)}>{children}</p>;
 }
 
 function SearchField({
@@ -531,7 +716,16 @@ function SearchField({
   onFocus?: () => void;
 }) {
   return (
-    <label className="flex items-center gap-2 border-b border-white/35 pb-1.5 focus-within:border-white">
+    <label
+      className={cn(
+        "flex items-center gap-2 rounded-md border border-line bg-canvas px-2.5 focus-within:border-brand-600 focus-within:bg-surface",
+        small ? "h-7" : "h-10",
+      )}
+    >
+      <svg width={small ? 12 : 15} height={small ? 12 : 15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-ink-muted" aria-hidden>
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
       <input
         type="search"
         dir="auto"
@@ -540,35 +734,26 @@ function SearchField({
         onFocus={onFocus}
         placeholder={placeholder}
         aria-label={placeholder}
-        className={cn(
-          "dz-search min-w-0 flex-1 bg-transparent text-white placeholder:text-white/45 focus:outline-none",
-          small ? "text-xs" : "text-sm",
-        )}
+        className={cn("dz-search min-w-0 flex-1 bg-transparent text-ink placeholder:text-ink-faint focus:outline-none", small ? "text-[12px]" : "text-[14px]")}
       />
-      {value ? (
-        <button type="button" onClick={() => onChange("")} aria-label="Effacer" className="text-white/60 hover:text-white">
+      {value && (
+        <button type="button" onClick={() => onChange("")} aria-label="Effacer" className="text-ink-muted hover:text-ink">
           ✕
         </button>
-      ) : (
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-white/60" aria-hidden>
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
       )}
     </label>
   );
 }
 
-function Chip({ active, onClick, disabled, children }: { active: boolean; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
+function Toggle({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
       aria-pressed={active}
       className={cn(
-        "rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-40",
-        active ? "border-white bg-white text-brand-700" : "border-white/30 text-white/80 hover:border-white/70 hover:text-white",
+        "h-8 rounded-md border px-2.5 text-[13px] font-medium transition-colors",
+        active ? "border-brand-700 bg-brand-700 text-white" : "border-line text-ink hover:border-ink-faint",
       )}
     >
       {children}
@@ -583,7 +768,7 @@ function CollapseButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       aria-label="Réduire le panneau"
       title="Réduire le panneau"
-      className="-mr-2 grid h-8 w-8 shrink-0 place-items-center rounded-md text-white/60 hover:bg-white/10 hover:text-white"
+      className="-mr-2 grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink"
     >
       <Chevron dir="left" />
     </button>
@@ -591,10 +776,28 @@ function CollapseButton({ onClick }: { onClick: () => void }) {
 }
 
 function Chevron({ dir, small }: { dir: "left" | "right"; small?: boolean }) {
-  const s = small ? 12 : 16;
+  const s = small ? 13 : 16;
   return (
     <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={dir === "left" ? "m15 5-7 7 7 7" : "m9 5 7 7-7 7"} />
+    </svg>
+  );
+}
+
+/** Small mark that means "this asks Dalila". */
+function DalilaDot() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
+    </svg>
+  );
+}
+
+function DocIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M14 3v4h4" />
     </svg>
   );
 }

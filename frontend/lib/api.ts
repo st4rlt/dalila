@@ -1,10 +1,11 @@
 // Single place for every backend call. UI code imports from here only.
-// When USE_MOCK is true, calls go to lib/mock.ts instead of the network.
+// When USE_MOCK is true, calls go to lib/mock.ts (local data built from afi.sql) instead.
 import { API_URL, USE_MOCK } from "./config";
 import * as mock from "./mock";
-import type { FeedbackRequest, Lot, ZoneId, ZoneSummary } from "./types";
+import type { FeedbackRequest, Lot, ZoneDetail, ZoneId, ZoneSummary } from "./types";
 
 export class ApiError extends Error {
+  /** status 0 = network error (server unreachable) */
   constructor(public status: number, message: string) {
     super(message);
   }
@@ -21,16 +22,30 @@ async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** Friendly French text for an API error (never a raw error). */
+export function apiErrorText(e: unknown): string {
+  const s = e instanceof ApiError ? e.status : -1;
+  if (s === 0) return "Le serveur AFI ne répond pas. Vérifiez la connexion.";
+  if (s === 404) return "Cette zone n'existe pas dans la base AFI.";
+  if (s === 503) return "La base de données AFI est momentanément indisponible.";
+  return "Une erreur est survenue. Réessayez dans un instant.";
+}
+
+const zid = (id: ZoneId) => encodeURIComponent(String(id));
+
+/** GET /zones — backend: zones shown on the AFI map (zone_show = 1); demo: every zone with coordinates. */
 export function getZones(): Promise<ZoneSummary[]> {
   return USE_MOCK ? mock.getZones() : getJson("/zones");
 }
 
-export function getZone(id: ZoneId): Promise<Record<string, unknown>> {
-  return USE_MOCK ? mock.getZone(id) : getJson(`/zones/${encodeURIComponent(String(id))}`);
+/** GET /zones/{id} — demo data has no documents (the scanned PDFs are only served by the backend). */
+export function getZoneDetail(id: ZoneId): Promise<ZoneDetail> {
+  return USE_MOCK ? mock.getZoneDetail(id) : getJson(`/zones/${zid(id)}`);
 }
 
+/** GET /zones/{id}/lots */
 export function getZoneLots(id: ZoneId): Promise<Lot[]> {
-  return USE_MOCK ? mock.getZoneLots(id) : getJson(`/zones/${encodeURIComponent(String(id))}/lots`);
+  return USE_MOCK ? mock.getZoneLots(id) : getJson(`/zones/${zid(id)}/lots`);
 }
 
 /**
@@ -50,14 +65,12 @@ export function sendFeedback(body: FeedbackRequest): Promise<unknown> {
   });
 }
 
-/** True if the backend answers on /zones. Used by the status banner. */
+/** True if the backend answers on /health. Used by the data-mode indicator. */
 export async function pingBackend(): Promise<boolean> {
   try {
-    const res = await fetch(`${API_URL}/zones`, { method: "GET" });
+    const res = await fetch(`${API_URL}/health`, { method: "GET" });
     return res.ok;
   } catch {
     return false;
   }
 }
-
-// POST /chat (SSE) is added in step 4, after checking the backend's real event format.

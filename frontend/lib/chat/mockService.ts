@@ -13,7 +13,7 @@ const wait = (ms: number, signal: AbortSignal) =>
   });
 
 export const mockChatService: ChatService = {
-  demo: true,
+  origin: "demo",
 
   async send({ message, context }, { onToken, onDone, onError }, signal) {
     try {

@@ -37,7 +37,7 @@ export default function Composer({ onSend, busy }: { onSend: (text: string) => v
   };
 
   return (
-    <form onSubmit={submit} className="border-t border-white/60 p-3">
+    <form onSubmit={submit} className="border-t border-line bg-surface p-3">
       <div className="flex items-end gap-2">
         <textarea
           ref={ref}
@@ -52,7 +52,7 @@ export default function Composer({ onSend, busy }: { onSend: (text: string) => v
           onKeyDown={onKeyDown}
           placeholder="Écrivez votre question…"
           aria-label="Votre question"
-          className="max-h-[120px] min-h-10 w-full resize-none overflow-hidden rounded-md border border-white/80 bg-white/70 px-3 py-2.5 text-sm leading-5 text-ink placeholder:text-ink-faint focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
+          className="max-h-[120px] min-h-10 w-full resize-none overflow-hidden rounded-md border border-line bg-canvas px-3 py-2.5 text-[14px] leading-5 text-ink placeholder:text-ink-faint focus:border-brand-600 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-brand-600/20"
         />
         <Button type="submit" size="icon" disabled={!canSend} aria-label="Envoyer" className="shrink-0">
           <SendIcon />

@@ -1,5 +1,5 @@
 // Small helpers shared by the map and its side panel. Pure functions, no React.
-import type { Lot } from "@/lib/types";
+import type { Lot, LotStatus } from "@/lib/types";
 
 export const fmt = new Intl.NumberFormat("fr-FR");
 const fmt1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
@@ -26,9 +26,22 @@ export function normalize(s: string): string {
 /** Natural sort for lot numbers ("2" < "10" < "10 bis"). */
 export const naturalCompare = new Intl.Collator("fr", { numeric: true, sensitivity: "base" }).compare;
 
-// Sequential scale for lot surfaces (AFI charte blues, light -> dark). Same colors on map and panel.
-export const SURFACE_COLORS = ["#bad4db", "#7fb3c9", "#2c89aa", "#17598b", "#0e3a5c"];
-export const NO_SURFACE_COLOR = "#ffffff";
+// Sequential scale for lot surfaces (sage -> forest, light -> dark). Used when lots have no status.
+export const SURFACE_COLORS = ["#dde7e0", "#b8cfc1", "#82a996", "#4f8270", "#1f4d3f"];
+export const NO_SURFACE_COLOR = "#fffdf8";
+
+// Lot availability (backend rule, PROGRESS.md "Lot status rule"). Only these three values exist.
+export const STATUS_STYLE: Record<LotStatus, { label: string; fill: string; text: string; soft: string }> = {
+  available: { label: "Disponible", fill: "#2f8a57", text: "#276a43", soft: "#e3efe6" },
+  auction: { label: "Aux enchères", fill: "#c98f2c", text: "#85570f", soft: "#f7ecd6" },
+  unavailable: { label: "Non disponible", fill: "#bdb6a8", text: "#56605b", soft: "#eeeae0" },
+};
+/** Lot with no status in the data: shown neutral, never as available. */
+export const UNKNOWN_STATUS = { label: "Statut non renseigné", fill: "#fffdf8", text: "#56605b", soft: "#f5f2eb" };
+
+export function statusStyle(s: LotStatus | null | undefined) {
+  return s ? STATUS_STYLE[s] : UNKNOWN_STATUS;
+}
 
 export interface SurfaceStats {
   shapes: number; // lots with a shape on the map

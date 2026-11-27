@@ -1,20 +1,23 @@
 "use client";
 
-// Conversation state for the chat UI. Talks only to `chatService` (mock today, POST /chat later).
+// Conversation state for the chat UI. Talks only to `chatService` (demo engine or POST /chat).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MAX_HISTORY, MAX_MESSAGE_CHARS } from "@/lib/config";
 import { useMapStore } from "@/lib/store";
 import type { ChatTurn } from "@/lib/types";
 import { chatService } from "./service";
-import type { ChatMessage } from "./types";
+import type { ChatErrorCode, ChatMessage } from "./types";
 
 let counter = 0;
 const newId = () => `m${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-const ERROR_TEXT: Record<string, string> = {
-  backend_not_connected:
-    "Le serveur de Dalila n'est pas encore connecté. Réessayez plus tard, ou utilisez le mode démonstration.",
-  network: "La connexion a été interrompue. Vérifiez votre réseau puis réessayez.",
+/** Friendly texts only: never a raw error. */
+export const ERROR_TEXT: Record<ChatErrorCode, string> = {
+  backend_not_connected: "Je n'arrive pas à joindre le serveur de Dalila. Vérifiez votre connexion puis réessayez.",
+  network: "La connexion a été coupée avant ma réponse. Réessayez dans un instant.",
+  interrupted: "Ma réponse a été interrompue : le texte ci-dessus est incomplet. Réessayez pour la réponse complète.",
+  invalid: "Votre message n'a pas pu être traité (500 caractères au maximum). Reformulez-le, s'il vous plaît.",
+  server: "Le serveur a rencontré un problème. Réessayez dans un instant, ou contactez l'AFI.",
   unknown: "Désolée, je n'ai pas pu répondre. Veuillez réessayer.",
 };
 
@@ -22,6 +25,11 @@ export function useChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const abortRef = useRef<AbortController | null>(null);
+  const inFlight = useRef(false); // blocks double sends before React re-renders
+  const messagesRef = useRef<ChatMessage[]>([]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
   const busy = messages.some((m) => m.status === "pending" || m.status === "streaming");
 
   useEffect(() => {
@@ -43,39 +51,62 @@ export function useChat() {
   const send = useCallback(
     (raw: string) => {
       const message = raw.trim().slice(0, MAX_MESSAGE_CHARS);
-      if (!message || busy) return;
+      if (!message || inFlight.current) return;
+      inFlight.current = true;
 
       const { selectedZoneId, selectedLotId } = useMapStore.getState();
-      const history: ChatTurn[] = messages
-        .filter((m) => m.status === "done" && m.text)
+      // Contract: last 20 turns; only complete answers (errors and cut answers are not sent back).
+      const history: ChatTurn[] = messagesRef.current
+        .filter((m) => m.status === "done" && m.text && !m.error)
         .slice(-MAX_HISTORY)
         .map((m) => ({ role: m.role, content: m.text }));
 
-      const userMsg: ChatMessage = { id: newId(), role: "user", text: message, blocks: [], status: "done", demo: false };
+      const userMsg: ChatMessage = { id: newId(), role: "user", text: message, blocks: [], status: "done", origin: null };
       const botId = newId();
-      const botMsg: ChatMessage = { id: botId, role: "assistant", text: "", blocks: [], status: "pending", demo: chatService.demo };
+      const botMsg: ChatMessage = { id: botId, role: "assistant", text: "", blocks: [], status: "pending", origin: chatService.origin };
       setMessages((list) => [...list, userMsg, botMsg]);
 
       const ctrl = new AbortController();
       abortRef.current = ctrl;
-      chatService.send(
-        { message, history, context: { zoneId: selectedZoneId, lotId: selectedLotId } },
-        {
-          onToken: (chunk) => patch(botId, (m) => ({ ...m, text: m.text + chunk, status: "streaming" })),
-          onDone: (a) => patch(botId, (m) => ({ ...m, text: a.text, blocks: a.blocks, status: "done" })),
-          onError: (code) =>
-            patch(botId, (m) => ({ ...m, text: ERROR_TEXT[code] ?? ERROR_TEXT.unknown, status: "error", demo: false })),
-        },
-        ctrl.signal,
-      );
+      const finish = () => {
+        if (abortRef.current === ctrl) inFlight.current = false;
+      };
+      chatService
+        .send(
+          { message, history, context: { zoneId: selectedZoneId, lotId: selectedLotId } },
+          {
+            onToken: (chunk) => patch(botId, (m) => ({ ...m, text: m.text + chunk, status: "streaming" })),
+            onDone: (a) => {
+              patch(botId, (m) => ({
+                ...m,
+                text: a.text,
+                blocks: a.blocks,
+                tags: a.tags,
+                sources: a.sources,
+                logId: a.logId,
+                status: "done",
+              }));
+              finish();
+            },
+            onError: (code) => {
+              // An interrupted stream keeps the partial text, clearly marked as incomplete.
+              patch(botId, (m) => ({ ...m, status: "error", error: code, text: code === "interrupted" ? m.text : "" }));
+              finish();
+            },
+          },
+          ctrl.signal,
+        )
+        .finally(finish);
     },
-    [busy, messages, patch],
+    [patch],
   );
 
   const reset = useCallback(() => {
     abortRef.current?.abort();
+    abortRef.current = null;
+    inFlight.current = false;
     setMessages([]);
   }, []);
 
-  return { messages, send, reset, busy, suggestions, demo: chatService.demo };
+  return { messages, send, reset, busy, suggestions, origin: chatService.origin };
 }

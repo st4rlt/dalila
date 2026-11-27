@@ -22,6 +22,7 @@ Regenerate local map data after `data/afi.sql` changes: `npm run data:local` (in
 | 2 | Layout and design system | DONE (commit `f131f0b`, not pushed) |
 | 3 | Map and zones (+ 3b Accent-style redesign) | TESTING (not committed) |
 | 4 | Chat MVP (demo mode, no backend) | TESTING (not committed) |
+| T | Transformation: new design + backend contract (zones, details, lots, SSE chat, sources) | TESTING (not committed) |
 | 5 | Zone details and lots | NOT STARTED |
 | 6 | Search / conversational UI | NOT STARTED |
 | 7 | Sources and citations | NOT STARTED |
@@ -255,3 +256,63 @@ Never stated: prices, availability, status meanings, zone characteristics. Every
 5. Try "Mghira", "Je cherche une zone à Sfax", "بن عروس", "Quel est le prix ?", "Qu'est-ce que l'AFI ?", "Comment contacter l'AFI ?", "Quelle est la météo ?".
 6. Shift+Enter for a new line; "Nouvelle conversation" to clear.
 7. Narrow the window to phone size and repeat 3: "Localiser" switches to the map.
+
+## Creative pass — Dalila reacts to the map (idea #7) — TESTING (not committed)
+
+Brief: pick 1 mandatory, 1 rejected, 1 to build from 50 ideas. Choices and the roadmap for the other 47: `frontend/PRODUCT_ROADMAP.md`. Mandatory: #49 transparent sources and availability. Rejected: #4 animated facial expressions. Built: #7 contextual reactions.
+
+**What it does**
+- Select a zone or a lot on the map (marker, zone list, lot list or lot shape): after ~0.5 s a light-glass speech card appears next to Dalila's bubble, and the bubble pulses twice.
+  - Zone: "BEN AROUS : 131 lots sur le plan." (or "je n'ai pas encore le plan des lots"), Arabic name, questions "Que savez-vous sur …", "Afficher les lots de …" (only if the zone has lots), "Quel est le prix du terrain à … ?".
+  - Lot: "Vous regardez le lot 2 de BEN AROUS : 4 998 m²." (surface only when > 0), questions "Quelle est la surface de ce lot ?", "Ce lot est-il disponible ?", "Afficher les lots de …". With the real backend, the lot status is shown as "Statut (base AFI)" only for its documented values (available / auction / unavailable); local data has no status meaning, so none is shown.
+  - Loading ("Je regarde cette zone…") and error ("Je n'arrive pas à lire cette zone") states.
+- One click on a question opens the chat and asks it (`store.askDalila` → `pendingQuestion`, sent by the chat when it is free). "Poser une autre question sur …" just opens the chat.
+- The card stays quiet when the chat is open, when the selection came from the chat itself ("Localiser", "Voir sur la carte"), after ✕, and leaves on its own after 14 s (paused while the pointer is on it). It replaces the "Une question ?" hint while shown. Reduced motion: no animation.
+- Inside the chat, the "Sur la carte : …" line now has the same contextual questions as chips.
+- Supporting fix: the demo engine now answers a zone price question with the published `prixunitaire` (the same figure the zone panel already shows) instead of "prices are not in the data". Lot prices and availability are still never stated.
+
+**Files**: new `components/chat/DalilaReaction.tsx`, `lib/chat/context.ts`, `frontend/PRODUCT_ROADMAP.md`; changed `components/chat/ChatLauncher.tsx` (card + bubble pulse), `components/chat/ChatPanel.tsx` (pending question, contextual chips), `components/chat/ChatBlocks.tsx` (marks chat-made selections), `lib/store.ts` (`selectedBy`, `pendingQuestion`, `askDalila`, `takeQuestion`, `markChatSelection`; existing actions unchanged), `lib/chat/mockEngine.ts` (zone price), `app/globals.css` (`.dz-reaction`, `.dz-bubble-notice`). Map, zone panel, layout, API layer and backend untouched. **No new dependencies.**
+
+**Tests**: `tsc` OK, `npm run build` OK. `npm run lint`: 1 error, **pre-existing** in `components/map/MapPanel.tsx:62` (setState in effect for the saved basemap, from `ecf1ee6`; confirmed on the clean tree) — not touched. Browser (mock mode): zone from the list → zone card; lot from the panel → lot card (Ben Arous lot 1 = 10 214 m², lot 2 = 4 998 m², lot 4 = 7 943 m², lot 5 = 7 976 m², as in afi.sql); chip → chat opens and answers; card hidden while chat open; in-chat chips answer; "Localiser" from the chat and closing the chat → no card; price question on Ariana Aéroport → 100 DT/m²; 1440×900 (card next to the bubble, no overlap) and 375×812 (card above the bubble, no horizontal overflow). No console errors (except the expected status ping to :8000).
+
+**Limits**
+- With `NEXT_PUBLIC_USE_MOCK=false`, the questions go to the chat, which still answers "serveur pas encore connecté": the SSE client for the real `POST /chat` (backend now ready) is the next frontend task.
+- The reaction text is built in the frontend from data facts; the backend could later send its own short summary.
+- On phone the card covers part of the zone sheet for up to 14 s (✕ closes it).
+
+## Transformation — new design + backend contract integration (27 Nov, evening) — TESTING (not committed)
+
+### Audit (backend code read, not only docs)
+- **Endpoints** (`backend/app/main.py`, `map_routes.py`, `schemas.py`): `GET /health` → `{status}`; `GET /zones` → `ZoneOut[]` `{id:int, name_fr, name_ar|null, governorate|null, lat, lng, price_m2|null}` (backend: only `zone_show = 1`, 50 zones); `GET /zones/{id}` → `ZoneDetail` (+ `surface_total_m2`, `surface_amenagee_m2`, `lots{total,available,auction,unavailable}`, `amenities[{kind_fr,kind_ar,label_fr,label_ar,distance,unit,value}]`, `services[{category,name,distance_km}]`, `documents[{title,url}]`), 404 unknown zone, 503 DB down; `GET /zones/{id}/lots` → `LotOut[]` `{id:int, num, surface|null, status: available|auction|unavailable, coordinates: GeoJSON Polygon|MultiPolygon|null}` (only `LOT_NATURE = 1`).
+- **POST /chat**: body `{message 1..500, history ≤20 × {role, content ≤4000}, lang?}`; sse-starlette stream, CRLF, `event: token` / `data: {"text"}` (tags never split), then one `event: final` / `data: {message, lang, script: latin|arabic, tags, sources, log_id}`; 422 `{error, fields}`, 500 `{error}`.
+- **Tags** (`app/tags.py`): `{type: ZONE|LOT|CHOIX|PDF, raw, id?, label, url?}`; the agent replaces ZONE/LOT tags whose id is not in tool results by their label. **Sources**: `{title, ref?, url?}`; today only "Base de données AFI · zones et lots" when DB tools ran; `search_knowledge` is still a stub (returns []), so many answers have no source.
+- **Status rule**: available = `LOT_ETAT 1 AND LOT_NATURE 1 AND no promoter AND no contract date`; `auction` exists in the contract but is never produced (0).
+- **Mismatches / missing**: no endpoint for "zones that have lot shapes"; `/chat` has no "map selection" field (contextual questions must name the zone and lot); backend `/zones` has 50 zones vs 147 with coordinates in afi.sql; documents need local PDFs or `DOCS_BASE_URL`; `zone_show = 0` zones can appear in answers but not on the map.
+
+### Design direction
+Calm, warm, credible: ivory surfaces (`#f5f2eb` / `#fffdf8`), charcoal-green ink (`#1d2622`, 13.9:1), deep forest green for actions and selection (`#1f4d3f`, 8.6:1), sand/stone neutrals, one copper accent (`#9c5426`, 5.1:1) only for what the user picked. Status colors: available green, auction amber, not available stone. AFI identity kept through the logo and its 5-color strip under the header (used once). System fonts (Segoe UI / Helvetica / Arial), Tajawal for Arabic, nothing downloaded. Glass and blue duotone removed; one soft shadow level; small radii.
+
+### What changed
+- **Layout**: docked header (logo, product name, breadcrumb "Toutes les zones › Zone › Lot", data-mode badge, "Demander à Dalila") → map with a docked discovery panel on the left (≥ 1024 px) or a bottom sheet (tablet, phone). Map controls moved top right (the bottom-right corner belongs to Dalila).
+- **Discovery panel** (`ZonePanel.tsx`, rewritten): search (FR/AR/governorate), governorate select, "Prix publié", "Plan des lots" (demo only); calm list (name, Arabic name, governorate · price). Zone view = progressive disclosure: name, governorate, primary actions (Demander à Dalila, Itinéraire), essentials (price, available lots / total, surface + developed), availability bar; then collapsible sections: Lots (status dot, surface, "Disponibles" filter, sort, search), Accès et infrastructures, Services à proximité (nearest per category), Documents officiels, Prochaine étape (validated AFI contact n° 3, source shown). Selected lot card in copper with status and "Poser une question sur ce lot".
+- **Map**: warm-grey base map, forest-green zone markers, quiet ivory clusters, copper selected zone; lots colored by **status** (fallback: surface classes when no status), dark thin outlines, status in tooltips; legend adapts (markers / statuses).
+- **Dalila**: new welcome (3-step journey, starters, honest data note); messages without heavy bubbles; thinking text ("Dalila consulte les données de l'AFI…"); backend answers rendered from the exact `message` with tags as chips/links/choice buttons; **sources under every live answer**, "Aucune source citée…" when the list is empty; demo answers labeled "Réponse de démonstration · données locales AFI, sans IA"; friendly errors with "Réessayer"; interrupted streams keep the partial text, marked incomplete. Reaction #7 refined: desktop card beside the bubble (facts: lots / available, lot surface and status), phone/tablet one-line bar under the header (never over the zone sheet).
+- **Backend integration**: `lib/api.ts` (`getZones`, `getZoneDetail`, `getZoneLots`, friendly `apiErrorText` for 0/404/503), `lib/types.ts` aligned with `schemas.py`, `lib/chat/sse.ts` (fetch + ReadableStream parser: CRLF/LF/CR, chunk boundaries, comments, multi-line data; one of final/error always called), `lib/chat/service.ts` real `POST /chat` (no fallback to demo answers in live mode), history ≤ 20 and content ≤ 4000, double-send guard.
+- **Demo data** (`scripts/build-local-data.mjs`, rewritten): same shapes and rules as the backend (`LOT_NATURE = 1`, status rule, governorate names from `backend/data/gouvernorats.json`, amenities kinds, services); new `details/<id>.json`; a lots file for every zone; `countries.json` is no longer deleted by the script. Personal data (promoter, contracts) only used to compute the status, never written.
+
+### Files
+New: `lib/chat/sse.ts`, `components/chat/RichAnswer.tsx`, `lib/afiContact.ts`, `public/local-data/details/*` (147). Rewritten: `components/map/ZonePanel.tsx`, `components/map/MapPanel.tsx`, `components/layout/AppHeader.tsx`, `AppShell.tsx`, `components/BackendStatus.tsx`, `components/chat/ChatPanel.tsx`, `MessageBubble.tsx`, `lib/api.ts`, `lib/mock.ts`, `lib/types.ts`, `lib/chat/types.ts`, `service.ts`, `useChat.ts`, `scripts/build-local-data.mjs`, `app/globals.css` (tokens + styles). Modified: `LeafletMap.tsx`, `mapUtils.ts`, `DalilaReaction.tsx`, `ChatBlocks.tsx`, `Composer.tsx`, `mockEngine.ts`, `mockService.ts`, `context.ts`, `store.ts`, `public/local-data/lots/*`, `zones.json`. Removed: `components/map/MapSelectionCard.tsx` (unused). No backend file touched. No new dependency.
+
+### Tests (actually run)
+- `npx tsc --noEmit` OK, `npm run lint` OK (0 problems; the earlier `MapPanel.tsx:62` error is gone because the basemap preference now uses `useSyncExternalStore`), `npm run build` OK.
+- **SSE contract test** (Node script against a local server writing the exact sse-starlette format): 20 streams with random 1–23-byte chunking (UTF-8, CRLF and JSON split) → tokens == final message, tags/sources/log_id parsed; 422 → "invalid"; 500 → "server"; stream cut before final → "interrupted" with partial text; server down → "backend_not_connected"; parser edge cases. All passed.
+- **Live mode in the browser** against a **local contract fake** (not the real backend: no Python/MariaDB on this laptop; same routes/shapes/SSE, data from local-data): zones/details/lots loaded through the API, header "Données AFI en direct"; answer with ZONE/LOT/PDF/CHOIX tags → zone and lot chips select on the map (breadcrumb "Toutes les zones › BEN AROUS › Lot 2"), PDF link, choice buttons send; sources shown; empty sources → honest line; unknown zone id → plain label; `javascript:` URL not linked; 500 → error + Réessayer; cut stream → partial text + "interrompue" + Réessayer (retry resends); server stopped → "Serveur indisponible", map error card, chat "Je n'arrive pas à joindre le serveur". **Not tested against the real backend.**
+- **Demo mode**: zone/lot selection, details (Ariana Aéroport: 100 DT/m², 1 available / 159, 11 amenities, 11 services), reaction card/bar, chat chips → answers with lot status and the rule note.
+- **Layouts** (DOM measurements, no horizontal overflow at every size): 1920×1080, 1440×900, 1366×768 (panel, legend, controls, Dalila card and chat window do not overlap; controls shift left when the chat opens), 768×1024 and 390×844 / 360×740 (bottom sheet, one-line Dalila bar under the header, controls below it, full-screen chat). Screenshots on desktop are cropped by the browser tool at this DPI, so desktop checks are measurements, not pictures.
+- Not tested: real offline map tiles (no network cut possible here), real keyboard on a phone, real backend.
+
+### Known limits / next steps
+- Real backend not run locally: test `NEXT_PUBLIC_USE_MOCK=false` on a machine with the backend before the demo.
+- Sources are mostly empty until `search_knowledge` is implemented (SEARCH owner); the UI says so plainly.
+- Backend proposals (for the backend owner, not done): optional `zone_ids_with_shapes` (or `has_lots` in `/zones`), and optional context field in `/chat` for the selected zone/lot.
+- On phones, the bubble can cover the right end of the last list row (list has bottom padding so every row can be scrolled clear).

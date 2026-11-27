@@ -2,63 +2,123 @@
 
 import Image from "next/image";
 import { TypingDots } from "@/components/ui/Spinner";
+import { ERROR_TEXT } from "@/lib/chat/useChat";
 import type { ChatMessage } from "@/lib/chat/types";
+import type { ChatSource } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import ChatBlocks from "./ChatBlocks";
+import RichAnswer from "./RichAnswer";
 
 export default function MessageBubble({
   message,
   onSuggest,
+  onRetry,
   busy,
 }: {
   message: ChatMessage;
   onSuggest: (text: string) => void;
+  onRetry?: () => void;
   busy: boolean;
 }) {
   if (message.role === "user") {
     return (
       <div className="dalila-in flex justify-end">
-        <p
-          dir="auto"
-          className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg rounded-br-sm bg-brand-700 px-3.5 py-2 text-sm leading-relaxed text-white"
-        >
+        <p dir="auto" className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg rounded-br-xs bg-brand-700 px-3.5 py-2 text-[14px] leading-relaxed text-white">
           {message.text}
         </p>
       </div>
     );
   }
 
-  const pending = message.status === "pending";
-  const error = message.status === "error";
+  const { status, origin } = message;
+  const pending = status === "pending";
+  const streaming = status === "streaming";
+  const done = status === "done";
+  const live = origin === "live";
 
   return (
-    <div className="dalila-in flex items-start gap-2">
-      <span className="relative mt-0.5 h-7 w-7 shrink-0 overflow-hidden rounded-full border border-white/80 bg-white">
+    <div className="dalila-in flex items-start gap-2.5">
+      <span className="relative mt-0.5 h-7 w-7 shrink-0 overflow-hidden rounded-full border border-line bg-surface">
         <Image src="/dalila.png" alt="" fill loading="eager" sizes="28px" className="object-cover object-top" />
       </span>
-      <div className="min-w-0 max-w-[90%] flex-1">
-        <div
-          className={cn(
-            "rounded-lg rounded-tl-sm border px-3.5 py-2 text-sm leading-relaxed",
-            error ? "border-danger/30 bg-danger-soft text-ink" : "border-white/80 bg-white/65 text-ink shadow-[0_1px_2px_rgb(14_58_92/0.06)]",
-          )}
-        >
-          {pending ? (
-            <span className="inline-flex items-center gap-2 py-1 text-ink-muted">
-              <TypingDots /> <span className="text-xs">Dalila écrit…</span>
-            </span>
-          ) : (
-            <p dir="auto" className="whitespace-pre-line break-words">
-              {message.text}
-              {message.status === "streaming" && <span className="ms-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-brand-500 align-middle" />}
-            </p>
-          )}
-          {message.status === "done" && <ChatBlocks blocks={message.blocks} onSuggest={onSuggest} disabled={busy} />}
-        </div>
-        {message.demo && message.status === "done" && (
-          <p className="mt-1 px-1 text-[11px] text-ink-faint">Réponse de démonstration · données locales AFI</p>
+      <div className="min-w-0 flex-1">
+        {pending ? (
+          <p className="inline-flex items-center gap-2 py-1.5 text-[13px] text-ink-muted" aria-live="polite">
+            <TypingDots /> {live ? "Dalila consulte les données de l'AFI…" : "Dalila prépare sa réponse…"}
+          </p>
+        ) : (
+          <div className="text-[14px] leading-relaxed text-ink">
+            {live ? (
+              <RichAnswer text={message.text} tags={done ? message.tags : undefined} streaming={streaming} onChoice={onSuggest} busy={busy} />
+            ) : (
+              message.text && (
+                <p dir="auto" className="whitespace-pre-line break-words">
+                  {message.text}
+                  {streaming && <span className="ms-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-brand-500 align-middle" />}
+                </p>
+              )
+            )}
+            {done && <ChatBlocks blocks={message.blocks} onSuggest={onSuggest} disabled={busy} />}
+          </div>
+        )}
+
+        {status === "error" && message.error && (
+          <div role="alert" className={cn("mt-2 rounded-md border px-3 py-2 text-[13px]", "border-danger/25 bg-danger-soft text-ink")}>
+            {ERROR_TEXT[message.error]}
+            {onRetry && (
+              <button type="button" onClick={onRetry} disabled={busy} className="ml-2 font-semibold text-brand-700 underline underline-offset-2 disabled:opacity-50">
+                Réessayer
+              </button>
+            )}
+          </div>
+        )}
+
+        {done && live && <Sources sources={message.sources ?? []} />}
+        {done && origin === "demo" && (
+          <p className="mt-2 text-[11px] text-ink-muted">Réponse de démonstration · données locales AFI, sans IA</p>
         )}
       </div>
+    </div>
+  );
+}
+
+const isHttpUrl = (u?: string | null) => {
+  if (!u) return false;
+  try {
+    const p = new URL(u);
+    return p.protocol === "http:" || p.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+/** #49: where the answer comes from. An empty list is said plainly, never hidden. */
+function Sources({ sources }: { sources: ChatSource[] }) {
+  if (!sources.length) {
+    return (
+      <p className="mt-2.5 flex items-center gap-1.5 text-[12px] text-ink-muted">
+        <span className="h-1.5 w-1.5 rounded-full bg-ink-faint" aria-hidden />
+        Aucune source citée pour cette réponse : à confirmer auprès de l&apos;AFI.
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2.5 border-l-2 border-brand-200 pl-3">
+      <p className="dz-eyebrow">{sources.length > 1 ? "Sources" : "Source"}</p>
+      <ul className="mt-1 space-y-0.5">
+        {sources.map((s, i) => (
+          <li key={i} className="text-[12px] leading-snug text-ink-muted">
+            {isHttpUrl(s.url) ? (
+              <a href={s.url!} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline underline-offset-2">
+                {s.title} ↗
+              </a>
+            ) : (
+              <span className="font-medium text-ink">{s.title}</span>
+            )}
+            {s.ref && <span> · {s.ref}</span>}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

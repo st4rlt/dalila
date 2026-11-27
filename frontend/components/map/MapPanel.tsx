@@ -5,13 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Button from "@/components/ui/Button";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { MapIcon } from "@/components/ui/Icons";
-import { getZoneIdsWithLots, getZoneLots, getZones } from "@/lib/api";
-import { USE_MOCK } from "@/lib/config";
+import { apiErrorText, getZoneDetail, getZoneIdsWithLots, getZoneLots, getZones } from "@/lib/api";
 import { useMapStore } from "@/lib/store";
-import type { Lot, ZoneId, ZoneSummary } from "@/lib/types";
+import type { Lot, ZoneDetail, ZoneId, ZoneSummary } from "@/lib/types";
 import type { Basemap, MapInsets } from "./LeafletMap";
-import ZonePanel from "./ZonePanel";
-import { surfaceStats } from "./mapUtils";
+import ZonePanel, { PANEL_WIDTH } from "./ZonePanel";
+import { STATUS_STYLE, surfaceStats } from "./mapUtils";
 
 // Leaflet touches `window`, so it is only loaded in the browser.
 const LeafletMap = dynamic(() => import("./LeafletMap"), {
@@ -19,13 +18,12 @@ const LeafletMap = dynamic(() => import("./LeafletMap"), {
   loading: () => <LoadingState label="Chargement de la carte…" className="h-full" />,
 });
 
-type Load<T> = { state: "loading" } | { state: "error" } | { state: "ready"; data: T };
+type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
 
-const SIDE_PANEL_MIN_WIDTH = 720; // below this map width the panel becomes a bottom sheet
-const SIDE_PANEL_WIDTH = 340 + 12; // panel + its left margin
-/** The glass header floats over the top of the map (see AppShell): keep overlays below it. */
-export const HEADER_INSET = 76; // header (64 px) + its 12 px top margin
-const TOP = HEADER_INSET + 12; // top of the panel, legend… under the header
+const SIDE_PANEL_MIN_WIDTH = 1024; // below this width (tablets, phones) the panel becomes a bottom sheet
+/** The header is docked above the map now (AppShell): nothing floats over the map's top edge. */
+export const HEADER_INSET = 0;
+const TOP = 12;
 const BASEMAP_KEY = "dalila.basemap";
 
 /** Width the Dalila chat window takes over the map on desktop (see ChatLauncher). */
@@ -44,40 +42,54 @@ function useIsDesktop(): boolean {
   );
 }
 
+// Plan / Satellite, remembered in the browser (storage may be unavailable: then "plan").
+const basemapListeners = new Set<() => void>();
+function readBasemap(): Basemap {
+  try {
+    return localStorage.getItem(BASEMAP_KEY) === "satellite" ? "satellite" : "plan";
+  } catch {
+    return "plan";
+  }
+}
+function writeBasemap(b: Basemap) {
+  try {
+    localStorage.setItem(BASEMAP_KEY, b);
+  } catch {
+    /* ignore */
+  }
+  basemapListeners.forEach((l) => l());
+}
+function useBasemap(): Basemap {
+  return useSyncExternalStore(
+    (cb) => {
+      basemapListeners.add(cb);
+      return () => basemapListeners.delete(cb);
+    },
+    readBasemap,
+    () => "plan",
+  );
+}
+
 export default function MapPanel() {
   const [zones, setZones] = useState<Load<ZoneSummary[]>>({ state: "loading" });
   const [zonesWithLots, setZonesWithLots] = useState<Set<string> | null>(null);
-  // Lots are stored with the zone they belong to, so a stale result is never shown for another zone.
+  // Results are stored with the zone they belong to, so a stale result is never shown for another zone.
   const [lotsResult, setLotsResult] = useState<{ zoneId: string; load: Load<Lot[]> } | null>(null);
+  const [detailResult, setDetailResult] = useState<{ zoneId: string; load: Load<ZoneDetail> } | null>(null);
   const [lotsRetry, setLotsRetry] = useState(0);
+  const [detailRetry, setDetailRetry] = useState(0);
   const [tilesFailed, setTilesFailed] = useState(false);
   const [hoveredZoneId, setHoveredZoneId] = useState<ZoneId | null>(null);
   const [hoveredLotId, setHoveredLotId] = useState<number | string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [matchIds, setMatchIds] = useState<Set<string> | null>(null);
-  const [basemap, setBasemapState] = useState<Basemap>("plan");
-  // Remember Plan / Satellite between visits (browser storage may be unavailable: ignore then)
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(BASEMAP_KEY) === "satellite") setBasemapState("satellite");
-    } catch {
-      /* ignore */
-    }
-  }, []);
-  const setBasemap = useCallback((b: Basemap) => {
-    setBasemapState(b);
-    try {
-      localStorage.setItem(BASEMAP_KEY, b);
-    } catch {
-      /* ignore */
-    }
-  }, []);
-  const { selectedZoneId, selectedLotId, selectZone, selectLot, clear } = useMapStore();
+  const basemap = useBasemap();
+  const { selectedZoneId, selectedLotId, selectZone, selectLot, clear, askDalila } = useMapStore();
   const chatOpen = useMapStore((s) => s.panel === "chat");
   const desktop = useIsDesktop();
   const rightInset = chatOpen && desktop ? CHAT_WINDOW_INSET : 0;
 
-  // Side panel or bottom sheet, from the map's own width (the chat column takes part of the screen).
+  // Side panel or bottom sheet, from the map's own width.
   const boxRef = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(true);
   const [sheetHeight, setSheetHeight] = useState(0);
@@ -86,7 +98,7 @@ export default function MapPanel() {
     const el = boxRef.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
-      if (el.clientWidth === 0) return; // hidden on phone while the chat is shown
+      if (el.clientWidth === 0) return;
       setWide(el.clientWidth >= SIDE_PANEL_MIN_WIDTH);
       setBoxHeight(el.clientHeight);
       const sheet = el.querySelector<HTMLElement>(".dz-panel");
@@ -109,14 +121,14 @@ export default function MapPanel() {
     setZones({ state: "loading" });
     getZones()
       .then((data) => setZones({ state: "ready", data }))
-      .catch(() => setZones({ state: "error" }));
+      .catch((e) => setZones({ state: "error", message: apiErrorText(e) }));
   }, []);
 
   useEffect(() => {
     let alive = true;
     getZones()
       .then((data) => alive && setZones({ state: "ready", data }))
-      .catch(() => alive && setZones({ state: "error" }));
+      .catch((e) => alive && setZones({ state: "error", message: apiErrorText(e) }));
     getZoneIdsWithLots()
       .then((ids) => alive && setZonesWithLots(ids ? new Set(ids) : null))
       .catch(() => {});
@@ -125,34 +137,41 @@ export default function MapPanel() {
     };
   }, []);
 
-  // Load the lot shapes of the selected zone
+  // Lots (GET /zones/{id}/lots) and details (GET /zones/{id}) of the selected zone
   useEffect(() => {
     if (selectedZoneId == null) return;
     let alive = true;
     const zoneId = String(selectedZoneId);
     getZoneLots(selectedZoneId)
       .then((data) => alive && setLotsResult({ zoneId, load: { state: "ready", data } }))
-      .catch(() => alive && setLotsResult({ zoneId, load: { state: "error" } }));
+      .catch((e) => alive && setLotsResult({ zoneId, load: { state: "error", message: apiErrorText(e) } }));
     return () => {
       alive = false;
     };
   }, [selectedZoneId, lotsRetry]);
+  useEffect(() => {
+    if (selectedZoneId == null) return;
+    let alive = true;
+    const zoneId = String(selectedZoneId);
+    getZoneDetail(selectedZoneId)
+      .then((data) => alive && setDetailResult({ zoneId, load: { state: "ready", data } }))
+      .catch((e) => alive && setDetailResult({ zoneId, load: { state: "error", message: apiErrorText(e) } }));
+    return () => {
+      alive = false;
+    };
+  }, [selectedZoneId, detailRetry]);
 
   const zoneList = useMemo(() => (zones.state === "ready" ? zones.data : []), [zones]);
   const selectedZone = zoneList.find((z) => String(z.id) === String(selectedZoneId)) ?? null;
-  const lots: Load<Lot[]> | null =
-    selectedZoneId == null
-      ? null
-      : lotsResult?.zoneId === String(selectedZoneId)
-        ? lotsResult.load
-        : { state: "loading" };
+  const forZone = <T,>(r: { zoneId: string; load: Load<T> } | null): Load<T> | null =>
+    selectedZoneId == null ? null : r?.zoneId === String(selectedZoneId) ? r.load : { state: "loading" };
+  const lots = forZone(lotsResult);
+  const detail = forZone(detailResult);
   const activeLots = lots?.state === "ready" ? lots.data : null;
   const selectedLot = activeLots?.find((l) => String(l.id) === String(selectedLotId)) ?? null;
-  const shownZones = useMemo(
-    () => (matchIds ? zoneList.filter((z) => matchIds.has(String(z.id))) : zoneList),
-    [zoneList, matchIds],
-  );
+  const shownZones = useMemo(() => (matchIds ? zoneList.filter((z) => matchIds.has(String(z.id))) : zoneList), [zoneList, matchIds]);
   const stats = useMemo(() => (activeLots ? surfaceStats(activeLots) : null), [activeLots]);
+  const lotsHaveStatus = !!activeLots?.some((l) => l.status != null && l.coordinates);
 
   const onSelectZone = useCallback(
     (id: ZoneId) => {
@@ -166,24 +185,25 @@ export default function MapPanel() {
   const insets: MapInsets = useMemo(
     () => ({
       top: HEADER_INSET,
-      left: wide && !collapsed ? SIDE_PANEL_WIDTH : 0,
+      left: wide && !collapsed ? PANEL_WIDTH : 0,
       right: rightInset,
-      // Before the sheet is measured, assume its open height (58% of the map).
-      bottom: wide ? 0 : sheetHeight || Math.round(boxHeight * 0.58),
+      // Before the sheet is measured, assume its open height (56% of the map).
+      bottom: wide ? 0 : sheetHeight || Math.round(boxHeight * 0.56),
     }),
     [wide, collapsed, sheetHeight, boxHeight, rightInset],
   );
+  const mapLeft = wide && !collapsed ? PANEL_WIDTH : 0;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div ref={boxRef} className="relative min-h-0 flex-1 bg-brand-50">
+      <div ref={boxRef} className="relative min-h-0 flex-1 bg-canvas">
         {zones.state === "loading" && <LoadingState label="Chargement des zones…" className="absolute inset-0" />}
 
         {zones.state === "error" && (
           <div className="absolute inset-0 flex items-center justify-center p-6">
             <ErrorState
               title="Carte indisponible"
-              description="Les zones n'ont pas pu être chargées. Vérifiez la connexion au serveur."
+              description={`${zones.message} Les zones n'ont pas pu être chargées.`}
               action={
                 <Button size="sm" variant="secondary" onClick={loadZones}>
                   Réessayer
@@ -197,8 +217,8 @@ export default function MapPanel() {
           <EmptyState
             className="absolute inset-0"
             icon={<MapIcon width={36} height={36} />}
-            title="Données cartographiques pas encore disponibles"
-            description="Aucune zone avec des coordonnées n'a été reçue."
+            title="Aucune zone à afficher"
+            description="Le serveur n'a renvoyé aucune zone avec des coordonnées."
           />
         )}
 
@@ -216,7 +236,7 @@ export default function MapPanel() {
               hoveredLotId={hoveredLotId}
               insets={insets}
               basemap={basemap}
-              onBasemapChange={setBasemap}
+              onBasemapChange={writeBasemap}
               onSelectZone={onSelectZone}
               onSelectLot={selectLot}
               onHoverZone={setHoveredZoneId}
@@ -232,6 +252,7 @@ export default function MapPanel() {
               zones={zones.data}
               zonesWithLots={zonesWithLots}
               selectedZone={selectedZone}
+              detail={detail}
               lots={lots}
               stats={stats}
               selectedLot={selectedLot}
@@ -243,30 +264,30 @@ export default function MapPanel() {
               onHoverLot={setHoveredLotId}
               onBack={clear}
               onRetryLots={() => setLotsRetry((n) => n + 1)}
+              onRetryDetail={() => setDetailRetry((n) => n + 1)}
+              onAsk={askDalila}
               onFilterChange={setMatchIds}
-              top={TOP}
             />
 
-            <MapLegend
-              zoneMode={!!selectedZone && !!stats?.shapes}
-              withLots={!!zonesWithLots}
-              right={rightInset}
-              satellite={basemap === "satellite"}
-            />
-
-            {tilesFailed && (
-              <div style={{ right: rightInset + 12, top: TOP + 44 }} className="dz-glass-light absolute z-[1000] max-w-[240px] rounded-lg px-3 py-2 text-[11px] text-warning">
-                <span className="sm:hidden">Fond de carte hors ligne</span>
-                <span className="hidden sm:inline">
-                  Fond de carte indisponible (connexion internet requise). Zones et lots restent affichés.
-                </span>
-              </div>
+            {/* Key, top right: only what the map currently shows */}
+            {wide && (
+              <MapLegend
+                zoneMode={!!selectedZone && !!stats?.shapes}
+                byStatus={lotsHaveStatus}
+                withLots={!!zonesWithLots}
+                right={rightInset}
+                satellite={basemap === "satellite"}
+              />
             )}
 
-            {USE_MOCK && (
-              <span className="pointer-events-none absolute bottom-1 left-1/2 z-[999] -translate-x-1/2 rounded bg-white/70 px-1.5 text-[10px] text-ink-muted">
-                données locales (afi.sql)
-              </span>
+            {tilesFailed && (
+              <div
+                style={{ left: mapLeft + 12, top: TOP }}
+                className="dz-glass-light absolute z-[1000] max-w-[260px] rounded-md px-3 py-2 text-[12px] text-warning"
+              >
+                <span className="sm:hidden">Fond de carte hors ligne</span>
+                <span className="hidden sm:inline">Fond de carte indisponible (connexion internet requise). Les zones et les lots restent affichés.</span>
+              </div>
             )}
           </>
         )}
@@ -275,14 +296,16 @@ export default function MapPanel() {
   );
 }
 
-/** Compact key, top right. Browse: what the markers mean. Zone: how lots are colored. */
+/** Compact key. Browse: what the markers mean. Zone: what the lot colors mean. */
 function MapLegend({
   zoneMode,
+  byStatus,
   withLots,
   right,
   satellite,
 }: {
   zoneMode: boolean;
+  byStatus: boolean;
   withLots: boolean;
   right: number;
   satellite: boolean;
@@ -290,48 +313,47 @@ function MapLegend({
   return (
     <div
       style={{ right: right + 12, top: TOP }}
-      className="dz-glass-light pointer-events-none absolute z-[1000] flex items-center gap-3 rounded-lg px-3 py-1.5 text-[11px] text-ink-muted transition-[right] duration-300">
+      className="dz-glass-light pointer-events-none absolute z-[1000] flex items-center gap-3.5 rounded-md px-3 py-2 text-[12px] text-ink-muted transition-[right] duration-300"
+    >
       {zoneMode ? (
-        <>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="flex overflow-hidden rounded-sm">
-              {["#bad4db", "#7fb3c9", "#2c89aa", "#17598b", "#0e3a5c"].map((c) => (
-                <span key={c} className="h-2.5 w-2" style={{ background: c }} />
-              ))}
+        byStatus ? (
+          <>
+            {(["available", "auction", "unavailable"] as const).map((k) => (
+              <span key={k} className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: STATUS_STYLE[k].fill }} /> {STATUS_STYLE[k].label}
+              </span>
+            ))}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-accent" /> Sélection
             </span>
-            Surface du lot
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm border border-dashed border-brand-700 bg-white" /> Non renseignée
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-accent" /> Sélection
-          </span>
-        </>
+          </>
+        ) : (
+          <>
+            <span>Lots colorés par surface</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-accent" /> Sélection
+            </span>
+          </>
+        )
       ) : (
         <>
-          <span className="hidden items-center gap-1.5 md:inline-flex">
-            {satellite ? (
-              <span className="h-2.5 w-3.5 rounded-sm border-2 border-[#3ddc84]" />
-            ) : (
-              <span className="h-2.5 w-3.5 rounded-sm border border-success/60 bg-[#c2e6c9]" />
-            )}{" "}
-            Tunisie
-          </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full border-2 border-white bg-brand-600 ring-1 ring-brand-600/40" /> Zone
+            <span className="h-3 w-3 rounded-full border-2 border-white bg-brand-700 ring-1 ring-brand-700/30" /> Zone industrielle
           </span>
           {withLots && (
-            <span className="hidden items-center gap-1.5 sm:inline-flex">
+            <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-sky ring-2 ring-white" /> Plan des lots
             </span>
           )}
-          <span className="hidden items-center gap-1.5 sm:inline-flex">
-            <span className="grid h-4 w-4 place-items-center rounded-full bg-accent text-[9px] font-bold text-white ring-2 ring-accent/25">
-              n
-            </span>
-            Groupe
+          <span className="inline-flex items-center gap-1.5">
+            <span className="grid h-4 w-4 place-items-center rounded-full border-2 border-brand-700 bg-surface text-[8px] font-bold text-brand-800">n</span>
+            Groupe de zones
           </span>
+          {!satellite && (
+            <span className="hidden items-center gap-1.5 xl:inline-flex">
+              <span className="h-2.5 w-3.5 rounded-sm border border-brand-500/50 bg-[#e2ecdf]" /> Tunisie
+            </span>
+          )}
         </>
       )}
     </div>

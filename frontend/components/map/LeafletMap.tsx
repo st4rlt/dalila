@@ -1,18 +1,19 @@
 "use client";
 
 // The Leaflet map itself. Loaded only in the browser (see MapPanel: next/dynamic, ssr: false).
-// Look: one-color (duotone AFI blue) base map, round AFI markers that group into numbered
-// clusters, lot shapes colored by surface. The side panel lives in MapPanel.
+// Look: warm-grey base map (so the data stands out), forest-green zone markers that group into
+// numbered clusters, lot shapes colored by availability (or by surface when no status is known).
+// The side panel lives in MapPanel.
 import "leaflet/dist/leaflet.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GeoJSON, MapContainer, Marker, Pane, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import L, { type PathOptions } from "leaflet";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
-import type { Lot, ZoneId, ZoneSummary } from "@/lib/types";
-import { fmt, formatArea, surfaceColor } from "./mapUtils";
+import type { Lot, LotStatus, ZoneId, ZoneSummary } from "@/lib/types";
+import { fmt, formatArea, statusStyle, surfaceColor } from "./mapUtils";
 import { cn } from "@/lib/cn";
 
-const C = { brand: "#17598b", ink: "#0e3a5c", accent: "#e94e1b", white: "#ffffff" };
+const C = { brand: "#1f4d3f", ink: "#112c24", accent: "#9c5426", white: "#fffdf8" };
 const TUNISIA_CENTER: [number, number] = [34.0, 9.5];
 // Base map tiles, recolored in AFI blue by the #dalila-duotone filter (globals.css).
 // OpenStreetMap France first: names in French only (the standard OSM style also writes
@@ -69,7 +70,7 @@ export interface LeafletMapProps {
   onTileError: () => void;
 }
 
-type LotProps = { id: number | string; num: string; surface: number | null };
+type LotProps = { id: number | string; num: string; surface: number | null; status: LotStatus | null };
 
 export default function LeafletMap(props: LeafletMapProps) {
   const tileErrorSent = useRef(false);
@@ -89,7 +90,7 @@ export default function LeafletMap(props: LeafletMapProps) {
       .map((l) => ({
         type: "Feature",
         geometry: l.coordinates as Geometry,
-        properties: { id: l.id, num: l.num, surface: l.surface },
+        properties: { id: l.id, num: l.num, surface: l.surface, status: l.status },
       }));
     return features.length ? { type: "FeatureCollection", features } : null;
   }, [props.lots]);
@@ -180,8 +181,8 @@ export default function LeafletMap(props: LeafletMapProps) {
 /* ----------------------------------------------------------------------------------------- */
 
 function DuotoneFilter() {
-  // 4 stops: dark text and roads go to a deep AFI navy (readable, also through the country
-  // colors), mid tones to AFI blue, the light background to a very pale blue.
+  // 4 stops: dark text and roads -> charcoal green (readable), mid tones -> stone,
+  // the light background -> ivory. Calm, so markers and lots carry the color.
   return (
     <svg aria-hidden width="0" height="0" style={{ position: "absolute" }}>
       <filter id="dalila-duotone" colorInterpolationFilters="sRGB">
@@ -190,9 +191,9 @@ function DuotoneFilter() {
           values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"
         />
         <feComponentTransfer>
-          <feFuncR type="table" tableValues="0.02 0.10 0.50 0.955" />
-          <feFuncG type="table" tableValues="0.12 0.26 0.66 0.968" />
-          <feFuncB type="table" tableValues="0.22 0.40 0.78 0.982" />
+          <feFuncR type="table" tableValues="0.16 0.36 0.66 0.957" />
+          <feFuncG type="table" tableValues="0.19 0.38 0.66 0.945" />
+          <feFuncB type="table" tableValues="0.17 0.35 0.62 0.918" />
         </feComponentTransfer>
       </filter>
     </svg>
@@ -310,7 +311,7 @@ function ZoneLayer({
                 mouseover: () => onHoverZone(z.id),
                 mouseout: () => onHoverZone(null),
               }}
-              title={z.name_fr || z.name_ar}
+              title={z.name_fr || z.name_ar || undefined}
             >
               <Tooltip direction="top" offset={[0, -14]} className="dalila-tip">
                 <ZoneTip zone={z} />
@@ -358,6 +359,7 @@ function ZoneTip({ zone }: { zone: ZoneSummary }) {
   return (
     <span className="block leading-snug">
       <span className="block font-semibold">{zone.name_fr || zone.name_ar}</span>
+      {zone.governorate && <span className="block font-normal text-ink-muted">Gouvernorat de {zone.governorate}</span>}
       <span className="block font-normal text-ink-muted">
         {zone.price_m2 != null ? `${fmt.format(zone.price_m2)} DT/m²` : "Prix non publié"}
       </span>
@@ -373,20 +375,20 @@ function ZoneTip({ zone }: { zone: ZoneSummary }) {
 // labels stay readable through the color. Neighbours alternate blue / orange so that two
 // countries that touch never share a color.
 const COUNTRY_FILL: Record<string, string> = {
-  tn: "#c2e6c9", // AFI green (#008d36), light enough for the place names to stay readable
-  // Neighbours: muted, so Tunisia stands out
-  dz: "#dde7f0", // blue
-  ly: "#f3e4dc", // orange
-  it: "#d3e0ec", // blue, a touch deeper
-  mt: "#efdcd1", // orange, a touch deeper
-  ma: "#f3e4dc",
-  eg: "#dde7f0",
-  ne: "#d3e0ec",
-  ml: "#efdcd1",
-  td: "#dde7f0",
-  fr: "#f3e4dc",
-  es: "#d3e0ec",
-  gr: "#efdcd1",
+  tn: "#e2ecdf", // pale sage: Tunisia is the subject
+  // Neighbours: two quiet stone tones (touching countries never share one)
+  dz: "#e6e2d8",
+  ly: "#ece8df",
+  it: "#e6e2d8",
+  mt: "#ece8df",
+  ma: "#ece8df",
+  eg: "#e6e2d8",
+  ne: "#e6e2d8",
+  ml: "#ece8df",
+  td: "#e6e2d8",
+  fr: "#ece8df",
+  es: "#e6e2d8",
+  gr: "#ece8df",
 };
 
 type CountryProps = { code: string; name: string };
@@ -419,12 +421,12 @@ function CountriesLayer({ satellite }: { satellite: boolean }) {
       const tn = code === "tn";
       if (satellite) {
         // Real imagery: no color fill, just Tunisia's border in AFI green
-        return { fill: false, stroke: tn, color: "#3ddc84", weight: 2, opacity: 0.9 * Math.max(strength, 0.5), interactive: false };
+        return { fill: false, stroke: tn, color: "#9fd3b4", weight: 2, opacity: 0.9 * Math.max(strength, 0.5), interactive: false };
       }
       return {
-        fillColor: COUNTRY_FILL[code] ?? "#dde7f0",
+        fillColor: COUNTRY_FILL[code] ?? "#e6e2d8",
         fillOpacity: strength,
-        color: tn ? "#008d36" : "#ffffff",
+        color: tn ? "#3f7a68" : "#fffdf8",
         weight: tn ? 1.5 : 1,
         opacity: tn ? 0.7 * strength : 0.5 * strength,
         interactive: false,
@@ -453,6 +455,7 @@ function LotLayer({
   basemap,
 }: LeafletMapProps & { features: FeatureCollection<Geometry, LotProps> }) {
   const satellite = basemap === "satellite";
+  const byStatus = useMemo(() => features.features.some((f) => f.properties.status != null), [features]);
   const ref = useRef<L.GeoJSON | null>(null);
   // Leaflet keeps the handlers it was given: read the latest callbacks through refs.
   const cb = useRef({ onSelectLot, onHoverLot });
@@ -464,27 +467,32 @@ function LotLayer({
     (f?: Feature<Geometry, LotProps>): PathOptions => {
       if (!f) return {};
       const id = String(f.properties.id);
-      const known = f.properties.surface != null;
       if (id === String(selectedLotId)) {
         return { color: C.white, weight: 2.5, fillColor: C.accent, fillOpacity: 0.95, dashArray: undefined };
       }
       const hover = id === String(hoveredLotId);
+      // Availability when the data has it (always with the backend), else surface classes.
+      const { status, surface } = f.properties;
+      const known = byStatus ? status != null : surface != null;
+      const fill = byStatus ? statusStyle(status).fill : surfaceColor(surface, surfaceBreaks);
       return {
-        color: hover ? C.accent : known ? C.white : C.brand,
-        weight: hover ? 2.5 : known ? 0.8 : 1,
+        // Thin dark outline: lots read as parcels on the warm base map whatever their fill
+        color: hover ? C.accent : known ? "#3d4743" : C.brand,
+        opacity: hover ? 1 : 0.75,
+        weight: hover ? 2.5 : known ? 0.9 : 1,
         dashArray: known ? undefined : "3 3",
-        fillColor: surfaceColor(f.properties.surface, surfaceBreaks),
-        fillOpacity: known ? (hover ? 0.95 : satellite ? 0.6 : 0.8) : satellite ? 0.35 : 0.55,
+        fillColor: fill,
+        fillOpacity: known ? (hover ? 0.95 : satellite ? 0.65 : 0.85) : satellite ? 0.35 : 0.55,
       };
     },
-    [selectedLotId, hoveredLotId, surfaceBreaks, satellite],
+    [selectedLotId, hoveredLotId, surfaceBreaks, satellite, byStatus],
   );
 
   const onEach = useCallback((f: Feature<Geometry, LotProps>, layer: L.Layer) => {
-    const { num, surface, id } = f.properties;
+    const { num, surface, id, status } = f.properties;
     const label = `<b>${num ? `Lot ${escapeHtml(num)}` : "Lot sans numéro"}</b>${
-      surface != null ? ` · ${formatArea(surface)}` : '<span style="color:#8a97a3"> · surface non renseignée</span>'
-    }`;
+      surface != null ? ` · ${formatArea(surface)}` : '<span style="color:#56605b"> · surface non renseignée</span>'
+    }${status ? `<br><span style="color:${statusStyle(status).text}">${statusStyle(status).label}</span>` : ""}`;
     layer.bindTooltip(label, { sticky: true, direction: "top", className: "dalila-tip", offset: [0, -6] });
     layer.on({
       click: () => cb.current.onSelectLot(id),
@@ -643,8 +651,9 @@ function MapControls({
     <div
       ref={ref}
       className="absolute z-[1000] flex flex-col items-end gap-2 transition-[right] duration-300"
-      // keep clear of the Dalila bubble (bottom-right corner) when there is no bottom sheet
-      style={{ bottom: insets.bottom ? insets.bottom + 28 : 104, right: insets.right + 12 }}
+      // Top right, under the legend: the bottom-right corner belongs to Dalila (bubble, card, chat).
+      // Phones (bottom sheet): a little lower, under Dalila's one-line reaction bar.
+      style={{ top: insets.top + (insets.bottom ? 64 : 52), right: insets.right + 12 }}
     >
       {/* Plan / Satellite */}
       <div role="group" aria-label="Fond de carte" className="dz-glass-light relative flex overflow-hidden rounded-lg p-0.5 text-[11px] font-semibold">
@@ -660,11 +669,11 @@ function MapControls({
         <CtrlButton label="Zoom avant" onClick={() => map.zoomIn()}>
           <path d="M12 5v14M5 12h14" />
         </CtrlButton>
-        <span className="mx-2 h-px bg-brand-900/10" />
+        <span className="mx-2 h-px bg-line" />
         <CtrlButton label="Zoom arrière" onClick={() => map.zoomOut()}>
           <path d="M5 12h14" />
         </CtrlButton>
-        <span className="mx-2 h-px bg-brand-900/10" />
+        <span className="mx-2 h-px bg-line" />
         <CtrlButton label="Vue d'ensemble (toutes les zones)" onClick={onReset}>
           <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
         </CtrlButton>
@@ -692,7 +701,7 @@ function BasemapButton({
       title={label}
       className={cn(
         "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 transition-colors",
-        active ? "bg-brand-700 text-white shadow-sm" : "text-brand-700 hover:bg-white/60",
+        active ? "bg-brand-700 text-white shadow-sm" : "text-brand-700 hover:bg-subtle",
       )}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
@@ -719,7 +728,7 @@ function CtrlButton({ label, onClick, children }: { label: string; onClick: () =
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="grid h-9 w-9 place-items-center text-brand-700 transition-colors hover:bg-white/60"
+      className="grid h-9 w-9 place-items-center text-brand-700 transition-colors hover:bg-subtle"
     >
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         {children}

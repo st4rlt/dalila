@@ -1,0 +1,202 @@
+"use client";
+
+// Renders a backend answer: its exact `message` text, where each tag (`raw`) becomes:
+//   [[ZONE:id:nom]]   -> a chip that opens the zone on the map (only if the zone is on the map)
+//   [[LOT:id:nom]]    -> a chip that opens the lot (only if its zone can be found)
+//   [[PDF:url:label]] -> a link (only for a valid http(s) url)
+//   [[CHOIX:texte]]   -> a button under the text that sends the choice as the next message
+// Anything that cannot be linked stays as plain text (its label): no invented link or id.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { findLotZone, useZoneIdSet } from "@/lib/chat/context";
+import { markChatSelection, useMapStore } from "@/lib/store";
+import type { ChatTag } from "@/lib/types";
+
+// Same patterns as backend/app/tags.py (PDF url may contain ':', the label is after the last ':').
+const TAG_RE = /\[\[(?:(ZONE|LOT):([^:\]]+):([^\]]+)|CHOIX:([^\]]+)|PDF:([^\]]+):([^:\]]+))\]\]/g;
+
+interface Part {
+  raw: string;
+  type: ChatTag["type"];
+  id?: string;
+  label: string;
+  url?: string;
+}
+
+function parse(text: string): (string | Part)[] {
+  const out: (string | Part)[] = [];
+  let last = 0;
+  for (const m of text.matchAll(TAG_RE)) {
+    if (m.index! > last) out.push(text.slice(last, m.index));
+    if (m[1]) out.push({ raw: m[0], type: m[1] as "ZONE" | "LOT", id: m[2].trim(), label: m[3].trim() });
+    else if (m[4]) out.push({ raw: m[0], type: "CHOIX", label: m[4].trim() });
+    else out.push({ raw: m[0], type: "PDF", url: m[5].trim(), label: m[6].trim() });
+    last = m.index! + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+const isHttpUrl = (u?: string | null) => {
+  if (!u) return false;
+  try {
+    const p = new URL(u);
+    return p.protocol === "http:" || p.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+export default function RichAnswer({
+  text,
+  tags,
+  streaming,
+  onChoice,
+  busy,
+}: {
+  text: string;
+  /** Final tags from the server; undefined while streaming (then nothing is clickable yet). */
+  tags?: ChatTag[];
+  streaming: boolean;
+  onChoice: (text: string) => void;
+  busy: boolean;
+}) {
+  const parts = useMemo(() => parse(text), [text]);
+  const confirmed = useMemo(() => new Map((tags ?? []).map((t) => [t.raw, t])), [tags]);
+  const zoneIds = useZoneIdSet();
+  const selectZone = useMapStore((s) => s.selectZone);
+  const focusLot = useMapStore((s) => s.focusLot);
+  const setPanel = useMapStore((s) => s.setPanel);
+  const selectedZoneId = useMapStore((s) => s.selectedZoneId);
+
+  // Zones tagged in this answer: where its LOT tags are looked for.
+  const taggedZones = useMemo(
+    () => parts.filter((p): p is Part => typeof p !== "string" && p.type === "ZONE" && !!p.id).map((p) => p.id!),
+    [parts],
+  );
+  const [lotZone, setLotZone] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    if (streaming) return;
+    const lots = [...confirmed.values()].filter((t) => t.type === "LOT" && t.id).map((t) => String(t.id));
+    if (!lots.length) return;
+    let alive = true;
+    const candidates = [...taggedZones, ...(selectedZoneId != null ? [String(selectedZoneId)] : [])];
+    Promise.all(lots.map(async (id) => [id, await findLotZone(id, candidates)] as const)).then(
+      (pairs) => alive && setLotZone(Object.fromEntries(pairs)),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [confirmed, taggedZones, selectedZoneId, streaming]);
+
+  const showMap = () => {
+    if (!window.matchMedia("(min-width: 1024px)").matches) setPanel("map"); // phone: the chat covers the map
+  };
+
+  const choices: string[] = [];
+  const nodes: ReactNode[] = parts.map((p, i) => {
+    if (typeof p === "string") return <span key={i}>{p}</span>;
+    const t = confirmed.get(p.raw); // only tags the server confirmed are interactive
+    if (p.type === "CHOIX") {
+      if (t && !streaming) choices.push(t.label);
+      return null; // choices are shown as buttons under the text
+    }
+    if (p.type === "PDF") {
+      const url = t?.url ?? null;
+      return isHttpUrl(url) ? (
+        <a key={i} href={url!} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline underline-offset-2">
+          {p.label} ↗
+        </a>
+      ) : (
+        <strong key={i} className="font-semibold">
+          {p.label}
+        </strong>
+      );
+    }
+    if (p.type === "ZONE") {
+      const id = t?.id ? String(t.id) : null;
+      if (id && zoneIds?.has(id)) {
+        return (
+          <Chip
+            key={i}
+            onClick={() => {
+              selectZone(id);
+              markChatSelection();
+              showMap();
+            }}
+            title="Voir cette zone sur la carte"
+          >
+            {p.label}
+          </Chip>
+        );
+      }
+      return (
+        <strong key={i} className="font-semibold" title={id ? "Zone non affichée sur la carte" : undefined}>
+          {p.label}
+        </strong>
+      );
+    }
+    // LOT
+    const lotId = t?.id ? String(t.id) : null;
+    const zid = lotId ? lotZone[lotId] : null;
+    if (lotId && zid) {
+      return (
+        <Chip
+          key={i}
+          onClick={() => {
+            focusLot(zid, lotId);
+            markChatSelection();
+            showMap();
+          }}
+          title="Voir ce lot sur la carte"
+        >
+          {p.label}
+        </Chip>
+      );
+    }
+    return (
+      <strong key={i} className="font-semibold">
+        {p.label}
+      </strong>
+    );
+  });
+
+  return (
+    <>
+      <p dir="auto" className="whitespace-pre-line break-words">
+        {nodes}
+        {streaming && <span className="ms-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-brand-500 align-middle" />}
+      </p>
+      {choices.length > 0 && (
+        <div className="mt-2.5 flex flex-col items-start gap-1.5">
+          {choices.map((c) => (
+            <button
+              key={c}
+              type="button"
+              disabled={busy}
+              onClick={() => onChoice(c)}
+              className="rounded-md border border-line bg-surface px-3 py-1.5 text-left text-[13px] font-medium text-brand-700 hover:border-brand-500 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Chip({ children, onClick, title }: { children: ReactNode; onClick: () => void; title: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      className="mx-0.5 inline-flex items-center gap-1 rounded border border-brand-200 bg-brand-50 px-1.5 py-px align-baseline text-[13px] font-semibold text-brand-800 hover:border-brand-500"
+    >
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
+        <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
+      </svg>
+      {children}
+    </button>
+  );
+}

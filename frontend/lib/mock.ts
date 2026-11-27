@@ -1,46 +1,42 @@
-// Temporary local data, used only when NEXT_PUBLIC_USE_MOCK=true. Kept separate from api.ts.
-// Zones and lots are real rows extracted from data/afi.sql by scripts/build-local-data.mjs
-// into public/local-data/ (same shapes as the GET /zones and GET /zones/{id}/lots contract).
-// Nothing here is invented. Zone details (GET /zones/{id}) come with the backend.
-import type { Lot, ZoneId, ZoneSummary } from "./types";
+// Demo data, used only when NEXT_PUBLIC_USE_MOCK=true. Kept separate from api.ts.
+// Real rows of data/afi.sql, converted by scripts/build-local-data.mjs into public/local-data/
+// with the same shapes and rules as the backend (GET /zones, /zones/{id}, /zones/{id}/lots).
+// Not live: the UI labels it "Démo · données locales". Nothing here is invented.
+import type { Lot, ZoneDetail, ZoneId, ZoneSummary } from "./types";
 
 const BASE = "/local-data";
+const cache = new Map<string, Promise<unknown>>();
 
-async function load<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`);
-  if (!res.ok) throw new Error(`local_data_${res.status}`);
-  return (await res.json()) as T;
+function load<T>(path: string): Promise<T> {
+  let p = cache.get(path) as Promise<T> | undefined;
+  if (!p) {
+    p = fetch(`${BASE}${path}`).then((res) => {
+      if (!res.ok) throw new Error(`local_data_${res.status}`);
+      return res.json() as Promise<T>;
+    });
+    p.catch(() => cache.delete(path)); // retry later if the file failed to load
+    cache.set(path, p);
+  }
+  return p;
 }
+
+const key = (id: ZoneId) => encodeURIComponent(String(id));
 
 export function getZones(): Promise<ZoneSummary[]> {
   return load<ZoneSummary[]>("/zones.json");
 }
 
-export async function getZone(id: ZoneId): Promise<Record<string, unknown>> {
-  // No local equivalent of the zone-details endpoint: return only the summary row.
-  const zones = await getZones();
-  return { ...(zones.find((z) => String(z.id) === String(id)) ?? { id }) };
+export function getZoneDetail(id: ZoneId): Promise<ZoneDetail> {
+  return load<ZoneDetail>(`/details/${key(id)}.json`);
 }
 
-let withShapes: Promise<string[]> | null = null;
-const lotsCache = new Map<string, Promise<Lot[]>>();
+export function getZoneLots(id: ZoneId): Promise<Lot[]> {
+  return load<Lot[]>(`/lots/${key(id)}.json`);
+}
 
 /** Ids of zones that have lot shapes (local data only). */
 export function getZoneIdsWithLots(): Promise<string[]> {
-  withShapes ??= load<string[]>("/lots/index.json");
-  return withShapes;
-}
-
-export async function getZoneLots(id: ZoneId): Promise<Lot[]> {
-  const key = String(id);
-  if (!(await getZoneIdsWithLots()).includes(key)) return [];
-  let p = lotsCache.get(key);
-  if (!p) {
-    p = load<Lot[]>(`/lots/${encodeURIComponent(key)}.json`);
-    p.catch(() => lotsCache.delete(key)); // retry later if the file failed to load
-    lotsCache.set(key, p);
-  }
-  return p;
+  return load<string[]>("/lots/index.json");
 }
 
 export interface KnowledgeEntry {
@@ -50,8 +46,6 @@ export interface KnowledgeEntry {
 }
 
 /** Validated AFI answers exported from chatbot_connaissances (ids listed in build-local-data.mjs). */
-let knowledgeCache: Promise<KnowledgeEntry[]> | null = null;
 export function getKnowledge(): Promise<KnowledgeEntry[]> {
-  knowledgeCache ??= load<KnowledgeEntry[]>("/knowledge.json");
-  return knowledgeCache;
+  return load<KnowledgeEntry[]>("/knowledge.json");
 }
