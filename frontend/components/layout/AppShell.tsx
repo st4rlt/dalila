@@ -1,18 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import AppHeader, { type Panel } from "./AppHeader";
+import AppHeader from "./AppHeader";
 import MapPanel from "@/components/map/MapPanel";
 import ChatPanel from "@/components/chat/ChatPanel";
+import { useMapStore } from "@/lib/store";
 import { cn } from "@/lib/cn";
 
 /**
  * Main layout.
  * - Desktop (lg, >= 1024px): map left, chat right (fixed 400-440px column).
- * - Tablet / phone: one panel at a time, switched from the header.
+ * - Tablet / phone: one panel at a time, switched from the header (or by chat "Voir sur la carte").
  */
 export default function AppShell() {
-  const [panel, setPanel] = useState<Panel>("chat");
+  const panel = useMapStore((s) => s.panel);
+  const setPanel = useMapStore((s) => s.setPanel);
 
   return (
     <div className="flex h-dvh flex-col">

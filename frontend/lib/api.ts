@@ -2,7 +2,7 @@
 // When USE_MOCK is true, calls go to lib/mock.ts instead of the network.
 import { API_URL, USE_MOCK } from "./config";
 import * as mock from "./mock";
-import type { FeedbackRequest, Lot, ZoneSummary } from "./types";
+import type { FeedbackRequest, Lot, ZoneId, ZoneSummary } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -25,12 +25,12 @@ export function getZones(): Promise<ZoneSummary[]> {
   return USE_MOCK ? mock.getZones() : getJson("/zones");
 }
 
-export function getZone(id: number | string): Promise<Record<string, unknown>> {
-  return USE_MOCK ? mock.getZone(id) : getJson(`/zones/${id}`);
+export function getZone(id: ZoneId): Promise<Record<string, unknown>> {
+  return USE_MOCK ? mock.getZone(id) : getJson(`/zones/${encodeURIComponent(String(id))}`);
 }
 
-export function getZoneLots(id: number | string): Promise<Lot[]> {
-  return USE_MOCK ? mock.getZoneLots(id) : getJson(`/zones/${id}/lots`);
+export function getZoneLots(id: ZoneId): Promise<Lot[]> {
+  return USE_MOCK ? mock.getZoneLots(id) : getJson(`/zones/${encodeURIComponent(String(id))}/lots`);
 }
 
 export function sendFeedback(body: FeedbackRequest): Promise<unknown> {

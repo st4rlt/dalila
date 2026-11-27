@@ -3,7 +3,8 @@ import BackendStatus from "@/components/BackendStatus";
 import { ChatIcon, MapIcon } from "@/components/ui/Icons";
 import { cn } from "@/lib/cn";
 
-export type Panel = "map" | "chat";
+import type { Panel } from "@/lib/store";
+export type { Panel };
 
 export default function AppHeader({ panel, onPanelChange }: { panel: Panel; onPanelChange: (p: Panel) => void }) {
   return (
