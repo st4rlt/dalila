@@ -72,3 +72,12 @@ cd backend
 - **Step 3** — fake `/chat` (SSE via sse-starlette, `token` + `final` events), fake `/zones`, `/zones/{id}`,
   `/zones/{id}/lots` (3 real zones, invented lots), `app/schemas.py` (contract models), `app/tags.py` (tag parser),
   safe error handlers, `tests/test_api_contract.py` (5 tests pass).
+- **Team merge (27 Nov)** — compared with the teammates' folders:
+  - `retrieverv1/` (keyword place finder) was ahead of us → now `backend/agent/places.py` +
+    `backend/data/gouvernorats.json` (24 governorates, fr/ar/arabizi names) + `backend/data/zonenames.json`
+    (185 zones). `find_lot_and_gouv(msg)` → `{lot, gouvs, zones}`. `GOUV_NAMES` gives governorate names for
+    `/zones`. Only change: data paths relative to the module. `tests/test_places.py` (15 tests).
+    Use: step 4 (`search_lots` by place) and step 6 (arabizi).
+  - `datavisualization/` (SQLite copy of afi.sql + row-count notebook): exploration only, nothing to take.
+  - Both folders left untracked (not committed). 20 tests pass.
+  - Fake zones now use the real Arabic names, coordinates and prices from the DB.

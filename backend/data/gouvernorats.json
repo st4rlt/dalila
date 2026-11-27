@@ -1,0 +1,282 @@
+[
+ {
+  "gouv_id": 1,
+  "fr": "Tunis",
+  "ar": "تونس",
+  "arabizi": [
+   "tunis",
+   "tounes",
+   "tounis",
+   "twenes",
+   "el 3asma",
+   "3asma"
+  ]
+ },
+ {
+  "gouv_id": 2,
+  "fr": "Ariana",
+  "ar": "أريانة",
+  "arabizi": [
+   "ariana",
+   "aryana",
+   "ariena",
+   "aryena",
+   "el ariana"
+  ]
+ },
+ {
+  "gouv_id": 3,
+  "fr": "Ben Arous",
+  "ar": "بن عروس",
+  "arabizi": [
+   "ben arous",
+   "benarous",
+   "ben 3arous",
+   "bin 3arous",
+   "ben3arous"
+  ]
+ },
+ {
+  "gouv_id": 4,
+  "fr": "Manouba",
+  "ar": "منوبة",
+  "arabizi": [
+   "manouba",
+   "mannouba",
+   "el manouba",
+   "mnouba"
+  ]
+ },
+ {
+  "gouv_id": 5,
+  "fr": "Béja",
+  "ar": "باجة",
+  "arabizi": [
+   "beja",
+   "baja",
+   "bejja"
+  ]
+ },
+ {
+  "gouv_id": 6,
+  "fr": "Bizerte",
+  "ar": "بنزرت",
+  "arabizi": [
+   "bizerte",
+   "binzart",
+   "bnzart",
+   "benzart",
+   "bizert"
+  ]
+ },
+ {
+  "gouv_id": 7,
+  "fr": "Gabès",
+  "ar": "قابس",
+  "arabizi": [
+   "gabes",
+   "gabis",
+   "9abes",
+   "qabes",
+   "gabs"
+  ]
+ },
+ {
+  "gouv_id": 8,
+  "fr": "Gafsa",
+  "ar": "قفصة",
+  "arabizi": [
+   "gafsa",
+   "9afsa",
+   "gafssa",
+   "qafsa"
+  ]
+ },
+ {
+  "gouv_id": 9,
+  "fr": "Jendouba",
+  "ar": "جندوبة",
+  "arabizi": [
+   "jendouba",
+   "jandouba",
+   "jendoba",
+   "jondouba"
+  ]
+ },
+ {
+  "gouv_id": 10,
+  "fr": "Kairouan",
+  "ar": "القيروان",
+  "arabizi": [
+   "kairouan",
+   "kairawan",
+   "9irwan",
+   "9errwen",
+   "9eirouan",
+   "qairouan",
+   "kirwan"
+  ]
+ },
+ {
+  "gouv_id": 11,
+  "fr": "Kasserine",
+  "ar": "القصرين",
+  "arabizi": [
+   "kasserine",
+   "kasrine",
+   "9asrine",
+   "9assrine",
+   "gasrine",
+   "qasrine"
+  ]
+ },
+ {
+  "gouv_id": 12,
+  "fr": "Kébili",
+  "ar": "قبلي",
+  "arabizi": [
+   "kebili",
+   "9bili",
+   "gbili",
+   "kbili",
+   "qebili"
+  ]
+ },
+ {
+  "gouv_id": 13,
+  "fr": "Le Kef",
+  "ar": "الكاف",
+  "arabizi": [
+   "kef",
+   "le kef",
+   "el kef",
+   "lkef",
+   "el kaf"
+  ]
+ },
+ {
+  "gouv_id": 14,
+  "fr": "Mahdia",
+  "ar": "المهدية",
+  "arabizi": [
+   "mahdia",
+   "mehdia",
+   "el mahdia",
+   "mahdiya"
+  ]
+ },
+ {
+  "gouv_id": 15,
+  "fr": "Médenine",
+  "ar": "مدنين",
+  "arabizi": [
+   "medenine",
+   "mednine",
+   "mednin",
+   "madanine"
+  ]
+ },
+ {
+  "gouv_id": 16,
+  "fr": "Monastir",
+  "ar": "المنستير",
+  "arabizi": [
+   "monastir",
+   "mestir",
+   "menstir",
+   "el monastir"
+  ]
+ },
+ {
+  "gouv_id": 17,
+  "fr": "Nabeul",
+  "ar": "نابل",
+  "arabizi": [
+   "nabeul",
+   "nabel",
+   "neble",
+   "nebel"
+  ]
+ },
+ {
+  "gouv_id": 18,
+  "fr": "Sidi Bouzid",
+  "ar": "سيدي بوزيد",
+  "arabizi": [
+   "sidi bouzid",
+   "sidibouzid",
+   "sidi bouzaid",
+   "sidi bou zid"
+  ]
+ },
+ {
+  "gouv_id": 19,
+  "fr": "Siliana",
+  "ar": "سليانة",
+  "arabizi": [
+   "siliana",
+   "sliana",
+   "silyana",
+   "seliana"
+  ]
+ },
+ {
+  "gouv_id": 20,
+  "fr": "Sfax",
+  "ar": "صفاقس",
+  "arabizi": [
+   "sfax",
+   "sfa9s",
+   "sfakes",
+   "sfaks",
+   "sfa9es"
+  ]
+ },
+ {
+  "gouv_id": 21,
+  "fr": "Sousse",
+  "ar": "سوسة",
+  "arabizi": [
+   "sousse",
+   "sousa",
+   "soussa",
+   "souse"
+  ]
+ },
+ {
+  "gouv_id": 22,
+  "fr": "Tataouine",
+  "ar": "تطاوين",
+  "arabizi": [
+   "tataouine",
+   "tatawin",
+   "tatouine",
+   "tataouin",
+   "tatawine"
+  ]
+ },
+ {
+  "gouv_id": 23,
+  "fr": "Tozeur",
+  "ar": "توزر",
+  "arabizi": [
+   "tozeur",
+   "touzer",
+   "tozer",
+   "tuzer",
+   "twezer"
+  ]
+ },
+ {
+  "gouv_id": 24,
+  "fr": "Zaghouan",
+  "ar": "زغوان",
+  "arabizi": [
+   "zaghouan",
+   "zaghwan",
+   "za8ouan",
+   "zaghoun",
+   "zghouan"
+  ]
+ }
+]

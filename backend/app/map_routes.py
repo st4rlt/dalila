@@ -9,12 +9,12 @@ from app.schemas import Amenity, Document, LotCounts, LotGeometry, LotOut, Servi
 router = APIRouter()
 
 _FAKE_ZONES = [
-    ZoneOut(id=930303, name_fr="CHOUTRANA", name_ar="الشوطرانة", governorate="Ariana",
-            lat=36.8711, lng=10.1541, price_m2=100),
-    ZoneOut(id=932119, name_fr="Ras El Morj Monastir", name_ar="رأس المرج المنستير", governorate="Monastir",
-            lat=35.6617, lng=10.7516, price_m2=None),
+    ZoneOut(id=930303, name_fr="CHOUTRANA", name_ar="شطرانة", governorate="Ariana",
+            lat=36.9001, lng=10.1924, price_m2=100),
+    ZoneOut(id=932119, name_fr="Ras El Morj Monastir", name_ar="راس المرج المنستير", governorate="Monastir",
+            lat=35.5678, lng=10.6160, price_m2=70),
     ZoneOut(id=88888, name_fr="Gabes I & II & III", name_ar="قابس", governorate="Gabès",
-            lat=33.9177, lng=10.0969, price_m2=45),
+            lat=33.9166, lng=10.0717, price_m2=None),
 ]
 
 

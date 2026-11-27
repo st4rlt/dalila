@@ -1,0 +1,1112 @@
+[
+ {
+  "code_zone": 434029,
+  "ar": "الفجيج الحامة",
+  "fr": "Fjeij el Hamma",
+  "gouv_id": "7"
+ },
+ {
+  "code_zone": 930101,
+  "ar": "حلق الوادي",
+  "fr": "LA GOULETTE",
+  "gouv_id": "1"
+ },
+ {
+  "code_zone": 930201,
+  "ar": "بن عروس",
+  "fr": "BEN AROUS",
+  "gouv_id": "3"
+ },
+ {
+  "code_zone": 930202,
+  "ar": "برج سدرية",
+  "fr": "BORJ CEDRIA",
+  "gouv_id": "3"
+ },
+ {
+  "code_zone": 930203,
+  "ar": "مقرين الحرفية",
+  "fr": "MEGRINE ARTISANALE",
+  "gouv_id": "3"
+ },
+ {
+  "code_zone": 9302031,
+  "ar": "مقرين",
+  "fr": "MEGRINE",
+  "gouv_id": "3"
+ },
+ {
+  "code_zone": 930204,
+  "ar": "بئر القصعة 3",
+  "fr": "BIR EL KASSAA 3",
+  "gouv_id": "3"
+ },
+ {
+  "code_zone": 930205,
+  "ar": "بئر القصعة 1",
+  "fr": "BIR EL KASSAA 1",
+  "gouv_id": "3"
+ },
+ {
+  "code_zone": 930206,
+  "ar": "رادس",
+  "fr": "RADES",
+  "gouv_id": "3"
+ },
+ {
+  "code_zone": 930207,
+  "ar": "المغيرة 1",
+  "fr": "MGHIRA",
+  "gouv_id": "3"
+ },
+ {
+  "code_zone": 930208,
+  "ar": "المغيرة 2",
+  "fr": "MGHIRA II",
+  "gouv_id": "3"
+ },
+ {
+  "code_zone": 930209,
+  "ar": "المغيرة 3",
+  "fr": "MGHIRA III",
+  "gouv_id": "3"
+ },
+ {
+  "code_zone": 930210,
+  "ar": "المغيرة 4",
+  "fr": "Mghira 4",
+  "gouv_id": "3"
+ },
+ {
+  "code_zone": 930211,
+  "ar": "وسلاتية",
+  "fr": "Oueslatia",
+  "gouv_id": "10"
+ },
+ {
+  "code_zone": 930212,
+  "ar": "نصرالله القيروان",
+  "fr": "Nasrallah Kairouan",
+  "gouv_id": "10"
+ },
+ {
+  "code_zone": 930301,
+  "ar": "أريانة المطار",
+  "fr": "ARIANA AEROPORT",
+  "gouv_id": "2"
+ },
+ {
+  "code_zone": 930302,
+  "ar": "قلعة الاندلس",
+  "fr": "KALAAT EL ANDALOUS",
+  "gouv_id": "2"
+ },
+ {
+  "code_zone": 930303,
+  "ar": "شطرانة",
+  "fr": "CHOUTRANA",
+  "gouv_id": "2"
+ },
+ {
+  "code_zone": 930305,
+  "ar": "تاكلسة",
+  "fr": "Takilsa",
+  "gouv_id": "17"
+ },
+ {
+  "code_zone": 930401,
+  "ar": "قصر السعيد",
+  "fr": "KSAR SAID",
+  "gouv_id": "4"
+ },
+ {
+  "code_zone": 930402,
+  "ar": "المرناقية",
+  "fr": "MORNAGUIA",
+  "gouv_id": "4"
+ },
+ {
+  "code_zone": 930403,
+  "ar": "العقبة",
+  "fr": "EL AGBA",
+  "gouv_id": "1"
+ },
+ {
+  "code_zone": 930404,
+  "ar": "غدير القلة",
+  "fr": "Ghedir El Golla",
+  "gouv_id": "1"
+ },
+ {
+  "code_zone": 930405,
+  "ar": "الفجة",
+  "fr": "EL Fajja",
+  "gouv_id": "4"
+ },
+ {
+  "code_zone": 930406,
+  "ar": "جعفر رواد",
+  "fr": "Jaafer Raoued",
+  "gouv_id": "2"
+ },
+ {
+  "code_zone": 930407,
+  "ar": "سيدي علي حطاب",
+  "fr": "Sidi Ali Hattab",
+  "gouv_id": "4"
+ },
+ {
+  "code_zone": 930408,
+  "ar": "قرمبالية بوزكري",
+  "fr": "Grombalia 12 éme Plan",
+  "gouv_id": "17"
+ },
+ {
+  "code_zone": 930409,
+  "ar": "سليانة 3",
+  "fr": "Siliana 3",
+  "gouv_id": "19"
+ },
+ {
+  "code_zone": 930501,
+  "ar": "قرمبالية",
+  "fr": "GROMBALIA",
+  "gouv_id": "17"
+ },
+ {
+  "code_zone": 930502,
+  "ar": "بوعرقوب + توسعة",
+  "fr": "BOUARGOUB et EXT.",
+  "gouv_id": "17"
+ },
+ {
+  "code_zone": 9305021,
+  "ar": "بوعرقوب المنطقة الحرفية",
+  "fr": "BOUARGOUB ARTISANALE",
+  "gouv_id": "17"
+ },
+ {
+  "code_zone": 930503,
+  "ar": "تازركة",
+  "fr": "TAZARKA",
+  "gouv_id": "17"
+ },
+ {
+  "code_zone": 930504,
+  "ar": "قليبية",
+  "fr": "KELIBIA",
+  "gouv_id": "17"
+ },
+ {
+  "code_zone": 930505,
+  "ar": "منزل تميم - منزل حر",
+  "fr": "MENZEL TEMIME - MENZEL EL HOR",
+  "gouv_id": "17"
+ },
+ {
+  "code_zone": 930506,
+  "ar": "سليمان",
+  "fr": "SOLIMAN",
+  "gouv_id": "17"
+ },
+ {
+  "code_zone": 930507,
+  "ar": "سليمان 2",
+  "fr": "Slimane 2",
+  "gouv_id": "17"
+ },
+ {
+  "code_zone": 930508,
+  "ar": "سيدي عاشور برج العامري",
+  "fr": "Sidi Achour Borj El Amri",
+  "gouv_id": "4"
+ },
+ {
+  "code_zone": 930601,
+  "ar": "سوسة 1",
+  "fr": "SOUSSE I",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 930602,
+  "ar": "سوسة 2",
+  "fr": "SOUSSE II",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 930603,
+  "ar": "القلعة الكبيرة 1",
+  "fr": "KALAA KEBIRA I",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 930604,
+  "ar": "القلعة الكبيرة 2",
+  "fr": "KALAA KEBIRA II",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 930605,
+  "ar": "النفيضة 1",
+  "fr": "ENFIDHA 1",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 930606,
+  "ar": "بوفيشة",
+  "fr": "BOUFICHA",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 930607,
+  "ar": "النفيضة 2",
+  "fr": "ENNFIDHA II",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 930609,
+  "ar": "الكندار",
+  "fr": "KONDAR",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 930610,
+  "ar": "القلعة الصغرى",
+  "fr": "Kalaa Soughra",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 930612,
+  "ar": "النفيضة 3",
+  "fr": "Ennfidha 3",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 930613,
+  "ar": "الكندار 2",
+  "fr": "Kondar 2",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 930614,
+  "ar": "بن قردان",
+  "fr": "Ben Gerdane",
+  "gouv_id": "15"
+ },
+ {
+  "code_zone": 930701,
+  "ar": "بنان",
+  "fr": "BENNANE",
+  "gouv_id": "16"
+ },
+ {
+  "code_zone": 930702,
+  "ar": "بنبلة",
+  "fr": "BENBLA",
+  "gouv_id": "16"
+ },
+ {
+  "code_zone": 930703,
+  "ar": "المكنين",
+  "fr": "MOKNINE",
+  "gouv_id": "16"
+ },
+ {
+  "code_zone": 930704,
+  "ar": "جمال",
+  "fr": "JAMMEL",
+  "gouv_id": "16"
+ },
+ {
+  "code_zone": 930705,
+  "ar": "قرعة واد مالح",
+  "fr": "Karaat oued Maleh",
+  "gouv_id": "16"
+ },
+ {
+  "code_zone": 930706,
+  "ar": "منستير الساحلين",
+  "fr": "Monastir Sahline",
+  "gouv_id": "16"
+ },
+ {
+  "code_zone": 930707,
+  "ar": "صنهاجة واد الليل",
+  "fr": "Sanhaja oued ellil",
+  "gouv_id": "4"
+ },
+ {
+  "code_zone": 930801,
+  "ar": "المهدية طريق رجيش",
+  "fr": "MAHDIA Rte Rjich",
+  "gouv_id": "14"
+ },
+ {
+  "code_zone": 930802,
+  "ar": "الجم 1",
+  "fr": "EL JEM",
+  "gouv_id": "14"
+ },
+ {
+  "code_zone": 930803,
+  "ar": "قصور الساف",
+  "fr": "KSOUR ESSEF",
+  "gouv_id": "14"
+ },
+ {
+  "code_zone": 930804,
+  "ar": "السواسي",
+  "fr": "SOUASSI",
+  "gouv_id": "14"
+ },
+ {
+  "code_zone": 930805,
+  "ar": "مساكن الزيات",
+  "fr": "Mseken",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 930806,
+  "ar": "الجم القسط الثاني",
+  "fr": "El Jam 12 eme Plan",
+  "gouv_id": "14"
+ },
+ {
+  "code_zone": 930900,
+  "ar": "سجنان",
+  "fr": "sejnane",
+  "gouv_id": "6"
+ },
+ {
+  "code_zone": 930901,
+  "ar": "ماطر",
+  "fr": "MATEUR",
+  "gouv_id": "6"
+ },
+ {
+  "code_zone": 930902,
+  "ar": "غزالة",
+  "fr": "GHEZALA",
+  "gouv_id": "6"
+ },
+ {
+  "code_zone": 930903,
+  "ar": "منزل بورقيبة - تينجة",
+  "fr": "MENZEL BOURGUIBA",
+  "gouv_id": "6"
+ },
+ {
+  "code_zone": 9309031,
+  "ar": "منزل بورقيبة توسعة",
+  "fr": "Menzel Bourguiba Extention",
+  "gouv_id": "6"
+ },
+ {
+  "code_zone": 930904,
+  "ar": "منزل بورقيبة 2 ( منطقة حرة)",
+  "fr": "Menzel Bourguiba 2",
+  "gouv_id": "6"
+ },
+ {
+  "code_zone": 930905,
+  "ar": "جرزونة",
+  "fr": "ZARZOUNA",
+  "gouv_id": "6"
+ },
+ {
+  "code_zone": 930906,
+  "ar": "قرمبالية توسعة",
+  "fr": "Grombalia Extetion",
+  "gouv_id": "17"
+ },
+ {
+  "code_zone": 930907,
+  "ar": "برج سدرية توسعة",
+  "fr": "Borj Cedria Extension",
+  "gouv_id": "3"
+ },
+ {
+  "code_zone": 930909,
+  "ar": "الجديدة",
+  "fr": "Jdaida",
+  "gouv_id": "4"
+ },
+ {
+  "code_zone": 930915,
+  "ar": "المهدية طريق بومرداس",
+  "fr": "MAHDIA Rte BOUMERDES",
+  "gouv_id": "14"
+ },
+ {
+  "code_zone": 930918,
+  "ar": "أوتيك",
+  "fr": "Utique",
+  "gouv_id": "6"
+ },
+ {
+  "code_zone": 930919,
+  "ar": "غريبة صفاقس",
+  "fr": "Ghriba Sfax",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 930920,
+  "ar": "بوفيشة 2",
+  "fr": "Bouficha 2",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 931001,
+  "ar": "البودريار 1",
+  "fr": "POUDRIERE I",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 931002,
+  "ar": "البودريار 2",
+  "fr": "POUDRIERE II",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 9310021,
+  "ar": "البودريار 2 - المنطقة الحرفية",
+  "fr": "Poudriere II - Les Petits Metiers",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 931003,
+  "ar": "مدغشقر",
+  "fr": "MADAGASCAR",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 931004,
+  "ar": "جبنيانة",
+  "fr": "JBENIANA",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 931005,
+  "ar": "الحنشة",
+  "fr": "EL HANCHA",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 931006,
+  "ar": "طينة",
+  "fr": "THYNA",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 931007,
+  "ar": "الماو",
+  "fr": "EL MAOU",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 931008,
+  "ar": "الغنة عقارب",
+  "fr": "ALGhonna Agereb",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 931009,
+  "ar": "المحرس",
+  "fr": "EL MAHRES",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 9310090,
+  "ar": "المحرس القسط الثاني",
+  "fr": "El Mahres 2éme traznche",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 931010,
+  "ar": "بير علي بن خليفة",
+  "fr": "Bir Ali Ben Khalifa",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 931011,
+  "ar": "منزل شاكر",
+  "fr": "MENZEL CHEKIR",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 931012,
+  "ar": "دخان",
+  "fr": "Doukhan",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 931015,
+  "ar": "الحنشة 2",
+  "fr": "EL Hancha 2",
+  "gouv_id": "20"
+ },
+ {
+  "code_zone": 931100,
+  "ar": "الخبطة تطاوين",
+  "fr": "Tataouine el khabta",
+  "gouv_id": "22"
+ },
+ {
+  "code_zone": 931101,
+  "ar": "قابس 1",
+  "fr": "GABES",
+  "gouv_id": "7"
+ },
+ {
+  "code_zone": 931102,
+  "ar": "قابس 2",
+  "fr": "GABES II",
+  "gouv_id": "7"
+ },
+ {
+  "code_zone": 931103,
+  "ar": "تاجرة مدنين القسط الأول",
+  "fr": "Tejra Mednibe Tranche 1",
+  "gouv_id": "15"
+ },
+ {
+  "code_zone": 931104,
+  "ar": "قابس 3",
+  "fr": "Gabes III",
+  "gouv_id": "7"
+ },
+ {
+  "code_zone": 931201,
+  "ar": "زغوان",
+  "fr": "ZAGHOUAN",
+  "gouv_id": "24"
+ },
+ {
+  "code_zone": 931202,
+  "ar": "الزريبة 1",
+  "fr": "ZRIBA 1",
+  "gouv_id": "24"
+ },
+ {
+  "code_zone": 931203,
+  "ar": "الزريبة 2",
+  "fr": "ZRIBA 2",
+  "gouv_id": "24"
+ },
+ {
+  "code_zone": 931205,
+  "ar": "الزريبة 3",
+  "fr": "ZRIBA 3",
+  "gouv_id": "24"
+ },
+ {
+  "code_zone": 931206,
+  "ar": "الزريبة 4 القسط الأول",
+  "fr": "Zriba 4 1 Tranche",
+  "gouv_id": "24"
+ },
+ {
+  "code_zone": 931207,
+  "ar": "جباس",
+  "fr": "Jabbes 11eme Plan",
+  "gouv_id": "24"
+ },
+ {
+  "code_zone": 931208,
+  "ar": "بني خلاد سيدي التومي",
+  "fr": "Beni khalled Borj Ettoumi",
+  "gouv_id": "17"
+ },
+ {
+  "code_zone": 931300,
+  "ar": "القصرين توسعة",
+  "fr": "KASSERINE Extention",
+  "gouv_id": "11"
+ },
+ {
+  "code_zone": 931301,
+  "ar": "القصرين",
+  "fr": "KASSERINE",
+  "gouv_id": "11"
+ },
+ {
+  "code_zone": 931303,
+  "ar": "بونمشة تطاوين",
+  "fr": "Bounamcha Tataouine",
+  "gouv_id": "22"
+ },
+ {
+  "code_zone": 931305,
+  "ar": "الكندار1 توسعة",
+  "fr": "Kondar 3",
+  "gouv_id": "21"
+ },
+ {
+  "code_zone": 931401,
+  "ar": "القيروان 1",
+  "fr": "KAIROUAN I",
+  "gouv_id": "10"
+ },
+ {
+  "code_zone": 931402,
+  "ar": "القيروان 2",
+  "fr": "KAIROUAN II",
+  "gouv_id": "10"
+ },
+ {
+  "code_zone": 931403,
+  "ar": "حاجب العيون",
+  "fr": "HAJEB LAAYOUN",
+  "gouv_id": "10"
+ },
+ {
+  "code_zone": 931499,
+  "ar": "فرنانة",
+  "fr": "Fernana",
+  "gouv_id": "9"
+ },
+ {
+  "code_zone": 931500,
+  "ar": "جندوبة الإرتياح",
+  "fr": "Jendouba El IRTIYEH",
+  "gouv_id": "9"
+ },
+ {
+  "code_zone": 931501,
+  "ar": "جندوبة",
+  "fr": "JENDOUBA",
+  "gouv_id": "9"
+ },
+ {
+  "code_zone": 931502,
+  "ar": "بوسالم",
+  "fr": "BOUSELEM",
+  "gouv_id": "9"
+ },
+ {
+  "code_zone": 931503,
+  "ar": "طبرقة 1",
+  "fr": "TABARKA 1",
+  "gouv_id": "9"
+ },
+ {
+  "code_zone": 9315043,
+  "ar": "طبرقة 2",
+  "fr": "TABARKA 2",
+  "gouv_id": "9"
+ },
+ {
+  "code_zone": 931505,
+  "ar": "تبرسق - دقة",
+  "fr": "Teboursouk",
+  "gouv_id": "5"
+ },
+ {
+  "code_zone": 931506,
+  "ar": "بن بشير جندوبة",
+  "fr": "Ben Bechir Jendouba",
+  "gouv_id": "9"
+ },
+ {
+  "code_zone": 931601,
+  "ar": "باجة طريق عمدون",
+  "fr": "BEJA Route AMDOUNE",
+  "gouv_id": "5"
+ },
+ {
+  "code_zone": 931603,
+  "ar": "باجة طريق طبرقة توسعة",
+  "fr": "BEJA Route TABARKA Extention",
+  "gouv_id": "5"
+ },
+ {
+  "code_zone": 931604,
+  "ar": "مجاز الباب 1",
+  "fr": "MEDJEZ EL BAB 1",
+  "gouv_id": "5"
+ },
+ {
+  "code_zone": 931605,
+  "ar": "مجاز الباب 2",
+  "fr": "MEDJEZ EL BAB II",
+  "gouv_id": "5"
+ },
+ {
+  "code_zone": 931606,
+  "ar": "قبلاط",
+  "fr": "GOUBELAT",
+  "gouv_id": "5"
+ },
+ {
+  "code_zone": 931607,
+  "ar": "باجة الشمالية",
+  "fr": "BEJA NORD",
+  "gouv_id": "5"
+ },
+ {
+  "code_zone": 931608,
+  "ar": "مجاز الباب 3",
+  "fr": "Medjez el Bab III",
+  "gouv_id": "5"
+ },
+ {
+  "code_zone": 931701,
+  "ar": "سليانة 1",
+  "fr": "SILIANA I",
+  "gouv_id": "19"
+ },
+ {
+  "code_zone": 931702,
+  "ar": "سليانة 2",
+  "fr": "SILIANA II",
+  "gouv_id": "19"
+ },
+ {
+  "code_zone": 931703,
+  "ar": "بوعرادة",
+  "fr": "BOUARADA",
+  "gouv_id": "19"
+ },
+ {
+  "code_zone": 931704,
+  "ar": "قعفور",
+  "fr": "GAFOUR",
+  "gouv_id": "19"
+ },
+ {
+  "code_zone": 931705,
+  "ar": "مكثر",
+  "fr": "MAKTHER",
+  "gouv_id": "19"
+ },
+ {
+  "code_zone": 931706,
+  "ar": "بوعرادة 2 قسط اول",
+  "fr": "Bouarada II",
+  "gouv_id": "19"
+ },
+ {
+  "code_zone": 9317060,
+  "ar": "بوعرادة 2 القسط الثاني",
+  "fr": "Bouarada II 2 eme tranche",
+  "gouv_id": "19"
+ },
+ {
+  "code_zone": 931801,
+  "ar": "الكاف",
+  "fr": "EL KEF",
+  "gouv_id": "13"
+ },
+ {
+  "code_zone": 931802,
+  "ar": "المتلوي",
+  "fr": "Metlaoui",
+  "gouv_id": "22"
+ },
+ {
+  "code_zone": 931803,
+  "ar": "الكريب",
+  "fr": "El Krib",
+  "gouv_id": "19"
+ },
+ {
+  "code_zone": 931804,
+  "ar": "الكاف توسعة",
+  "fr": "El Kef Extension",
+  "gouv_id": "13"
+ },
+ {
+  "code_zone": 931805,
+  "ar": "الجريصة الكاف",
+  "fr": "Jrisa EL Kef",
+  "gouv_id": "13"
+ },
+ {
+  "code_zone": 9318300,
+  "ar": "واد الرمل الكاف",
+  "fr": "El Kef Oued Errmal",
+  "gouv_id": "13"
+ },
+ {
+  "code_zone": 931897,
+  "ar": "جلمة سيدي بوزيد",
+  "fr": "Jelma Sidi Bouzid",
+  "gouv_id": "18"
+ },
+ {
+  "code_zone": 931898,
+  "ar": "مازونة سيدي بوزيد",
+  "fr": "Mazouna Sidi Bouzid",
+  "gouv_id": "18"
+ },
+ {
+  "code_zone": 931899,
+  "ar": "أم العضام سيدي بوزيد",
+  "fr": "OM Laatham Sidi Bouzid",
+  "gouv_id": "18"
+ },
+ {
+  "code_zone": 931900,
+  "ar": "لسودة القسط الأول",
+  "fr": "LASSOUDA",
+  "gouv_id": "18"
+ },
+ {
+  "code_zone": 9319002,
+  "ar": "لسودة القسط الثاني",
+  "fr": "Lassouada II",
+  "gouv_id": "18"
+ },
+ {
+  "code_zone": 931901,
+  "ar": "سيدي بوزيد",
+  "fr": "SIDI BOUZID Et Ext.",
+  "gouv_id": "18"
+ },
+ {
+  "code_zone": 931902,
+  "ar": "منزل جميل",
+  "fr": "Menzel Jmil",
+  "gouv_id": "6"
+ },
+ {
+  "code_zone": 932001,
+  "ar": "قفصة",
+  "fr": "GAFSA",
+  "gouv_id": "8"
+ },
+ {
+  "code_zone": 932101,
+  "ar": "قبلي",
+  "fr": "KEBILI",
+  "gouv_id": "12"
+ },
+ {
+  "code_zone": 932103,
+  "ar": "سيدي حسين السيجومي",
+  "fr": "Sidi Hsine El Sijoumi",
+  "gouv_id": "1"
+ },
+ {
+  "code_zone": 932104,
+  "ar": "جرجيس",
+  "fr": "Zarzis",
+  "gouv_id": "15"
+ },
+ {
+  "code_zone": 932106,
+  "ar": "المطوية",
+  "fr": "METOUIA",
+  "gouv_id": "7"
+ },
+ {
+  "code_zone": 932107,
+  "ar": "السبيخة",
+  "fr": "SBIKHA",
+  "gouv_id": "10"
+ },
+ {
+  "code_zone": 932108,
+  "ar": "سبيطلة",
+  "fr": "Sbitla",
+  "gouv_id": "11"
+ },
+ {
+  "code_zone": 932109,
+  "ar": "باجة بوتفاحة",
+  "fr": "Beja Bouteffaha",
+  "gouv_id": "5"
+ },
+ {
+  "code_zone": 932112,
+  "ar": "قربة",
+  "fr": "Korba",
+  "gouv_id": "17"
+ },
+ {
+  "code_zone": 932114,
+  "ar": "توزر كستيليا",
+  "fr": "Tozeur Kastilia",
+  "gouv_id": "23"
+ },
+ {
+  "code_zone": 932115,
+  "ar": "باجة بوتفاحة 2",
+  "fr": "Beja Boutoffaha 2",
+  "gouv_id": "5"
+ },
+ {
+  "code_zone": 932116,
+  "ar": "سيدي سالم",
+  "fr": "Sidi Salem",
+  "gouv_id": "6"
+ },
+ {
+  "code_zone": 932117,
+  "ar": "القلعة قبلي",
+  "fr": "EL Golaa",
+  "gouv_id": "12"
+ },
+ {
+  "code_zone": 932119,
+  "ar": "راس المرج المنستير",
+  "fr": "Ras El Morj Monastir",
+  "gouv_id": "16"
+ },
+ {
+  "code_zone": 932121,
+  "ar": "الإرتياح 2 جندوبة",
+  "fr": "El Irtieh 2 Jendouba",
+  "gouv_id": "9"
+ },
+ {
+  "code_zone": 932122,
+  "ar": "الروماني جندوبة",
+  "fr": "Erroumani Jendouba",
+  "gouv_id": "9"
+ },
+ {
+  "code_zone": 932123,
+  "ar": "السرس الكاف",
+  "fr": "ESSIRS El Kef",
+  "gouv_id": "13"
+ },
+ {
+  "code_zone": 932125,
+  "ar": "طبربة",
+  "fr": "Tebourba",
+  "gouv_id": "4"
+ },
+ {
+  "code_zone": 932127,
+  "ar": "البشلي قبلي",
+  "fr": "BECHLI Kebili",
+  "gouv_id": "12"
+ },
+ {
+  "code_zone": 932128,
+  "ar": "إسطفتيمي",
+  "fr": "Hstaftimi",
+  "gouv_id": "12"
+ },
+ {
+  "code_zone": 932129,
+  "ar": "العروسة سليانة",
+  "fr": "EL AROUSSA Siliana",
+  "gouv_id": "19"
+ },
+ {
+  "code_zone": 932130,
+  "ar": "الرقاب سيدي بوزيد",
+  "fr": "Erregeb",
+  "gouv_id": "18"
+ },
+ {
+  "code_zone": 932131,
+  "ar": "المغيرة 5",
+  "fr": "Mghira 5",
+  "gouv_id": "3"
+ },
+ {
+  "code_zone": 932132,
+  "ar": "السبيخة 2",
+  "fr": "Sbikha 2",
+  "gouv_id": "10"
+ },
+ {
+  "code_zone": 932133,
+  "ar": "الشابة",
+  "fr": "Chebba",
+  "gouv_id": "14"
+ },
+ {
+  "code_zone": 932139,
+  "ar": "تاجرة مدنين القسط الثاني",
+  "fr": "Tejra Mednine Tranche 2",
+  "gouv_id": "15"
+ },
+ {
+  "code_zone": 932141,
+  "ar": "الزريبة 4 القسط الثاني",
+  "fr": "ZRIBA 4 2 eme Tranche",
+  "gouv_id": "24"
+ },
+ {
+  "code_zone": 932150,
+  "ar": "القصرين 3",
+  "fr": "Kasserine 3",
+  "gouv_id": "11"
+ },
+ {
+  "code_zone": 932213,
+  "ar": "بوحجلة",
+  "fr": "BouHajla Kairouan",
+  "gouv_id": "10"
+ },
+ {
+  "code_zone": 988888,
+  "ar": "سيدي أحمد",
+  "fr": "Sidi Ahmed",
+  "gouv_id": "6"
+ },
+ {
+  "code_zone": 999999,
+  "ar": "مناطق مختلفة",
+  "fr": "Divers Zones",
+  "gouv_id": "1"
+ },
+ {
+  "code_zone": 88888,
+  "ar": "قابس",
+  "fr": "Gabes I & II & III",
+  "gouv_id": "7"
+ },
+ {
+  "code_zone": 77777,
+  "ar": "الجم",
+  "fr": "El Jam I et II",
+  "gouv_id": "14"
+ },
+ {
+  "code_zone": 930616,
+  "ar": "الفحص المرجة",
+  "fr": "Marj El Fahs",
+  "gouv_id": "24"
+ },
+ {
+  "code_zone": 9309001,
+  "ar": "سجنان قسط 2",
+  "fr": "Sejnane Tranche 2",
+  "gouv_id": "6"
+ },
+ {
+  "code_zone": 9321171,
+  "ar": "القلعة قبلي القسط الثاني",
+  "fr": "EL Golaa tranche 2",
+  "gouv_id": "12"
+ },
+ {
+  "code_zone": 930615,
+  "ar": "راس المرج توسعة",
+  "fr": "RAS EL MARJ II",
+  "gouv_id": "16"
+ },
+ {
+  "code_zone": 930617,
+  "ar": "القصرين 4",
+  "fr": "kASSERINE 4",
+  "gouv_id": "11"
+ },
+ {
+  "code_zone": 93,
+  "ar": "قابس 1 و 2 و 3",
+  "fr": "Gabes I & II & III",
+  "gouv_id": "7"
+ },
+ {
+  "code_zone": 9302051,
+  "ar": "بئر القصعة 2",
+  "fr": "BIR EL KASSAA 2",
+  "gouv_id": "3"
+ }
+]
