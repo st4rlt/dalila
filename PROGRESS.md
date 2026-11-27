@@ -7,11 +7,13 @@ Demo: Sat 28 Nov 2026, 14:00 (ESPRIT). Feature freeze: Sat 10:00.
 | 1 | Folder structure, requirements.txt, .env.example, PROGRESS.md | | ✅ done |
 | 2 | docker-compose (MariaDB 10.11 + afi.sql), real schema | | ✅ done |
 | 3 | Fake /chat (SSE) + fake /zones, /zones/{id}, /zones/{id}/lots | 13:00 | ✅ done |
-| 4 | Real map endpoints + search_lots, zone_details (LOT_ETAT asked) | | ⏳ next |
-| 5 | LangGraph agent (OpenRouter Gemma 4 31B), topic guard, fallback | 16:00 | |
-| 6 | Language/script detection, arabizi, number guard, zones_near, compare_zones | 19:00 | |
-| 7 | Chroma over cahier_text/*.md + 85 validated answers, citations | 21:00 | |
-| 8 | Ontology + find_concept, /feedback, /admin/unanswered, test runner | Sat <10:00 | |
+| 4 | Real map endpoints + search_lots, zone_details (AGENT owner) | 18:00 | ⏳ next |
+| 5 | LangGraph agent (OpenRouter Gemma 4 31B), topic guard, fallback (AGENT) | 20:00 | |
+| 6 | Language/script detection, arabizi, number guard, zones_near, compare_zones (AGENT) | 23:00 | |
+| 7 | Hybrid search (keyword 0.4 / semantic 0.6) over cahier_text + validated answers (SEARCH teammate, in parallel) | 18:00 v1, 20:00 full | stub in `tools/knowledge.py` |
+| 8 | Test runner + questions.csv; if time: ontology, /feedback, /admin/unanswered | Sat <10:00 | |
+
+Team split, interface and sync points: see [TEAM.md](TEAM.md). BERT fine-tuning: dropped (27 Nov).
 
 ## Notes
 - Local Python is **3.10.11** (CLAUDE.md says 3.11+). All the libraries support 3.10, so the code stays 3.10-compatible.

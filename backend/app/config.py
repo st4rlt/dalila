@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     # Search by meaning
     chroma_dir: str = str(REPO_ROOT / "chroma_db")
     embedding_model: str = "intfloat/multilingual-e5-small"
+    keyword_weight: float = 0.4
+    semantic_weight: float = 0.6
 
     # AFI contact, used by the fallback
     afi_phone: str = "+216 71 124 260"
