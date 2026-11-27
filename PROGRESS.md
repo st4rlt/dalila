@@ -183,3 +183,8 @@ cd backend
   dropped ("الشوطرانة" -> DB "شطرانة"); a full vowel skeleton was tried and dropped (false hits: "مطار" -> Mateur,
   "ميزانية" -> Mazouna). Rerun ar/tn/dz/ly: 19/19. Runner fixed (Tag objects crashed it; errors no longer stop the
   run). `.env`: paid Gemma is now primary (the free one made answers wait up to 45 s): most answers 1-5 s, max 13 s.
+- **Deliverables (spec section 7)** — `docs/livrables/` (French, for the jury): `Mesures.md` (final run 27/11
+  21:36: 45/45, numbers 20/20, 0 fallback, median 2.7 s, p90 10.6 s, max 17.7 s; language detected 43/45),
+  `API_et_modeles.md` (models, services, libraries with licence, cost), `Limites_et_travail_restant.md`
+  (one page). Runner now reports time and number accuracy. Real OpenRouter usage so far: $0.058
+  (~$0.0005 per question). `chromadb` removed from requirements (unused).

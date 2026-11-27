@@ -14,6 +14,8 @@ import argparse
 import asyncio
 import csv
 import json
+import re
+import statistics
 import time
 from datetime import datetime
 from pathlib import Path
@@ -60,6 +62,8 @@ async def run_one(row: dict, dry: bool) -> dict:
     out.update(seconds=round(time.time() - t0, 1), answer=result["message"],
                script_ok=result["script"] == row["script"], content_ok=content_ok(row, result))
     out["passed"] = out["script_ok"] and out["content_ok"]
+    out["numeric"] = row["expect"] == "answer" and bool(re.fullmatch(r"\d+(\|\d+)*", row["keywords"]))
+    out["fallback"] = not result["success"]
     return out
 
 
@@ -72,7 +76,16 @@ def summary(results: list[dict]) -> dict:
         s["lang_ok"] += r["lang_ok"]
         s["script_ok"] += r["script_ok"]
     total = {"n": len(results), "passed": sum(r["passed"] for r in results)}
-    return {"per_lang": per, "total": total}
+    out = {"per_lang": per, "total": total}
+    times = sorted(r["seconds"] for r in results if r.get("seconds") is not None)
+    if times:  # response time, LLM questions only (off-topic refusals take ~0 s, they skip the LLM)
+        llm = [t for t in times if t >= 0.5] or times
+        out["seconds"] = {"median": statistics.median(llm), "p90": llm[int(0.9 * (len(llm) - 1))], "max": llm[-1]}
+    numeric = [r for r in results if r.get("numeric")]
+    if numeric:  # questions whose right answer is a DB number (price, lot count)
+        out["numbers"] = {"n": len(numeric), "right": sum(r.get("content_ok", False) for r in numeric)}
+    out["fallbacks"] = sum(r.get("fallback", False) for r in results)
+    return out
 
 
 def print_table(sm: dict, results: list[dict]) -> None:
@@ -84,6 +97,11 @@ def print_table(sm: dict, results: list[dict]) -> None:
         print(f"{lang:<5} {s['passed']:>3}/{s['n']:<3} {s['lang_ok']:>4}/{s['n']:<3} {s['script_ok']:>3}/{s['n']}")
     t = sm["total"]
     print(f"TOTAL {t['passed']}/{t['n']} = {100 * t['passed'] / max(1, t['n']):.0f} %")
+    if "seconds" in sm:
+        sec = sm["seconds"]
+        print(f"time (s): median {sec['median']}, p90 {sec['p90']}, max {sec['max']}")
+    if "numbers" in sm:
+        print(f"numbers right: {sm['numbers']['right']}/{sm['numbers']['n']}; fallbacks (AFI contact): {sm['fallbacks']}")
 
 
 async def main() -> None:
