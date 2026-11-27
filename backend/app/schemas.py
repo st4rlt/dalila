@@ -54,7 +54,9 @@ class ZoneOut(BaseModel):
 
 
 class Amenity(BaseModel):
-    label_fr: Optional[str] = None
+    kind_fr: Optional[str] = None  # e.g. "Aéroport", "Autoroute", "Électricité"
+    kind_ar: Optional[str] = None
+    label_fr: Optional[str] = None  # e.g. "Tunis Carthage", "A1"
     label_ar: Optional[str] = None
     distance: Optional[float] = None
     unit: Optional[str] = None
@@ -80,6 +82,8 @@ class LotCounts(BaseModel):
 
 
 class ZoneDetail(ZoneOut):
+    lat: Optional[float] = None  # a few zones have no coordinates
+    lng: Optional[float] = None
     surface_total_m2: Optional[int] = None
     surface_amenagee_m2: Optional[int] = None
     lots: LotCounts

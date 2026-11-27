@@ -8,12 +8,14 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sse_starlette.sse import EventSourceResponse
 
 from app.config import get_settings
 from app.map_routes import router as map_router
 from app.schemas import ChatFinal, ChatIn, Source
 from app.tags import parse_tags
+from tools.db import CAHIER_DIR
 
 settings = get_settings()
 app = FastAPI(title="Dalila 2.0")
@@ -24,6 +26,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(map_router)
+if CAHIER_DIR.is_dir():  # scanned PDFs are local only (not in Git)
+    app.mount("/files/cahier_charges", StaticFiles(directory=CAHIER_DIR), name="cahier_charges")
 
 _log_ids = itertools.count(1)
 

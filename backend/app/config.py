@@ -37,6 +37,8 @@ class Settings(BaseSettings):
 
     # API
     cors_origins: str = "http://localhost:3000"
+    public_base_url: str = "http://localhost:8000"  # used to build /files/... PDF links
+    docs_base_url: str = ""  # optional host for zone_documents files we don't have locally
 
     @property
     def db_url(self) -> str:

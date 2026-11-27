@@ -4,6 +4,7 @@ import json
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.conftest import needs_db
 from app.tags import parse_tags
 
 client = TestClient(app)
@@ -38,16 +39,19 @@ def test_chat_rejects_long_message_and_history() -> None:
     assert client.post("/chat", json={"message": "a", "history": hist}).status_code == 422
 
 
+@needs_db
 def test_zones_shape() -> None:
     zones = client.get("/zones").json()
     assert zones
     assert set(zones[0]) == {"id", "name_fr", "name_ar", "governorate", "lat", "lng", "price_m2"}
 
 
+@needs_db
 def test_zone_detail_and_lots() -> None:
-    zid = client.get("/zones").json()[0]["id"]
+    zid = 88888
     assert client.get(f"/zones/{zid}").status_code == 200
-    lots = client.get(f"/zones/{zid}/lots").json()
+    assert client.get("/zones/1").status_code == 404
+    lots = [lot for lot in client.get(f"/zones/{zid}/lots").json() if lot["coordinates"]]
     assert set(lots[0]) == {"id", "num", "surface", "status", "coordinates"}
     assert lots[0]["status"] in {"available", "auction", "unavailable"}
     assert lots[0]["coordinates"]["type"] == "Polygon"

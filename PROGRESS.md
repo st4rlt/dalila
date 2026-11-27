@@ -7,8 +7,8 @@ Demo: Sat 28 Nov 2026, 14:00 (ESPRIT). Feature freeze: Sat 10:00.
 | 1 | Folder structure, requirements.txt, .env.example, PROGRESS.md | | ✅ done |
 | 2 | docker-compose (MariaDB 10.11 + afi.sql), real schema | | ✅ done |
 | 3 | Fake /chat (SSE) + fake /zones, /zones/{id}, /zones/{id}/lots | 13:00 | ✅ done |
-| 4 | Real map endpoints + search_lots, zone_details (AGENT owner) | 18:00 | ⏳ next |
-| 5 | LangGraph agent (OpenRouter Gemma 4 31B), topic guard, fallback (AGENT) | 20:00 | |
+| 4 | Real map endpoints + search_lots, zone_details (AGENT owner) | 18:00 | ✅ done |
+| 5 | LangGraph agent (OpenRouter Gemma 4 31B), topic guard, fallback (AGENT) | 20:00 | ⏳ next |
 | 6 | Language/script detection, arabizi, number guard, zones_near, compare_zones (AGENT) | 23:00 | |
 | 7 | Hybrid search (keyword 0.4 / semantic 0.6) over cahier_text + validated answers (SEARCH teammate, in parallel) | 18:00 v1, 20:00 full | stub in `tools/knowledge.py` |
 | 8 | Test runner + questions.csv; if time: ontology, /feedback, /admin/unanswered | Sat <10:00 | |
@@ -55,6 +55,9 @@ Team split, interface and sync points: see [TEAM.md](TEAM.md). BERT fine-tuning:
 - `GET /zones/{id}` → zone fields + `surface_total_m2, surface_amenagee_m2,
   lots: {total, available, auction, unavailable}, amenities: [{label_fr, label_ar, distance, unit, value}],
   services: [{category, name, distance_km}], documents: [{title, url}]`. Unknown zone → 404.
+  Amenities also have `kind_fr`/`kind_ar` (Aéroport, Port, Autoroute, Électricité...). DB down → 503.
+- `GET /files/cahier_charges/<file>.pdf` serves the local scanned PDFs (23 zones). Other documents are listed
+  only if `DOCS_BASE_URL` is set.
 - `GET /zones/{id}/lots` → `[{id, num, surface, status: available|auction|unavailable, coordinates}]`.
   `coordinates` = GeoJSON geometry `{type: "Polygon", coordinates: [[[lng, lat], ...]]}` (or MultiPolygon),
   null if the lot has no shape. Matches `LotGeometry` in `frontend/lib/types.ts`.
@@ -83,3 +86,10 @@ cd backend
   - `datavisualization/` (SQLite copy of afi.sql + row-count notebook): exploration only, nothing to take.
   - Both folders left untracked (not committed). 20 tests pass.
   - Fake zones now use the real Arabic names, coordinates and prices from the DB.
+- **Step 4** — real map endpoints from MariaDB (`tools/db.py`): `/zones` = 50 zones with `zone_show=1`
+  and coordinates, governorate names, price null when 0; `/zones/{id}` with lot counts, amenities (com_id → kind),
+  services, documents (local cahier PDFs served at `/files/cahier_charges/`); `/zones/{id}/lots` = real lots
+  (`LOT_NATURE=1`) with status + GeoJSON shape. Agent tools `search_lots(gouv_id, zone_id, min_surface,
+  max_surface, limit)` → `{total_available, zones, lots}` and `zone_details(zone_id)` (compact). Counts match the
+  old Dalila (Choutrana 145 lots / 0 available, Ras El Morj 54). Only map zones are searched: e.g. Sfax has 0
+  available lots on the map (its 36 are in hidden zones). 28 tests pass.
