@@ -51,3 +51,15 @@ def test_nothing_found(msg: str) -> None:
 
 def test_gouv_names_cover_24() -> None:
     assert len(GOUV_NAMES) == 24 and GOUV_NAMES[7] == "Gabès"
+
+
+@pytest.mark.parametrize("text, zone", [("ما هو سعر المتر المربع في الشوطرانة؟", 930303),
+                                         ("شن سعر المتر في شوطرانة؟", 930303),
+                                         ("واش كاين مقاسم في رأس المرج؟", 932119)])
+def test_arabic_spelling_and_question_mark(text: str, zone: int) -> None:
+    assert zone in [z["code_zone"] for z in find_lot_and_gouv(text)["zones"]]
+
+
+@pytest.mark.parametrize("text", ["مطار وميناء", "ميزانية المشروع"])
+def test_vowel_rule_no_false_zone(text: str) -> None:
+    assert find_lot_and_gouv(text)["zones"] == []

@@ -32,12 +32,16 @@ def load(langs: set[str] | None) -> list[dict]:
     return [r for r in rows if not langs or r["lang"] in langs]
 
 
+def _tag_type(tag) -> str:
+    return tag["type"] if isinstance(tag, dict) else tag.type  # run_chat returns Tag models
+
+
 def content_ok(row: dict, result: dict) -> bool:
     text = result["message"]
     if row["expect"] == "refusal":
         if text in REFUSAL.values():
             return True
-        return not result["sources"] and not any(t["type"] in ("ZONE", "LOT") for t in result["tags"])
+        return not result["sources"] and not any(_tag_type(t) in ("ZONE", "LOT") for t in result["tags"])
     keywords = [k.strip().lower() for k in row["keywords"].split("|") if k.strip()]
     return result["success"] and any(k in text.lower() for k in keywords)
 
@@ -90,14 +94,19 @@ async def main() -> None:
     rows = load(set(args.lang.split(",")) if args.lang else None)
     results = []
     for row in rows:  # one at a time: kind to the rate limit and the budget
-        r = await run_one(row, args.dry)
+        try:
+            r = await run_one(row, args.dry)
+        except Exception as exc:  # one broken question must not stop the run
+            r = {"id": row["id"], "lang": row["lang"], "detected_lang": "?", "lang_ok": False, "script_ok": False,
+                 "passed": False, "answer": f"RUNNER ERROR: {exc!r}"}
         print(f"{'ok  ' if r['passed'] else 'FAIL'} {r['id']} {r.get('seconds', '')}")
         results.append(r)
     sm = summary(results)
     print_table(sm, results)
     if not args.dry:
         SCORES.write_text(json.dumps({"date": datetime.now().isoformat(timespec="seconds"), **sm,
-                                      "failed": [r["id"] for r in results if not r["passed"]]},
+                                      "failed": {r["id"]: r.get("answer", "") for r in results if not r["passed"]},
+                                      "seconds": {r["id"]: r.get("seconds") for r in results}},
                                      ensure_ascii=False, indent=1), encoding="utf-8")
 
 

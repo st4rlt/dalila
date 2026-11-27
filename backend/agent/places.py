@@ -53,7 +53,18 @@ def clean(text):
     # unify Arabic letters people write in different ways
     text = re.sub("[أإآ]", "ا", text)
     text = text.replace("ة", "ه").replace("ى", "ي")
+    # Arabic punctuation and tatweel are not letters: "المرج؟" -> "المرج "
+    text = re.sub("[؟،؛ـ]", " ", text)
     return text
+
+
+def one_vowel_less(word):
+    """Arabic word (5+ letters) with ONE inner long vowel dropped: 'شوطرانه' -> {'شطرانه', 'شوطرنه'}.
+    Matches spellings with an extra vowel ('الشوطرانة' vs the DB's 'شطرانة') without the false hits a full
+    skeleton gives ('مطار' airport vs 'ماطر' Mateur, 'ميزانية' budget vs 'مزونة' Mazouna)."""
+    if not is_arabic(word) or len(word) < 5:
+        return set()
+    return {word[:i] + word[i + 1:] for i in range(1, len(word) - 1) if word[i] in "اوي"}
 
 
 def split_words(text):
@@ -73,6 +84,7 @@ def variants(word):
         for p in PREFIX_AR:
             if word.startswith(p) and len(word) - len(p) >= 2:
                 result.add(word[len(p):])
+        result |= {v for w in list(result) for v in one_vowel_less(w)}
     else:
         for p in PREFIX_LATIN:
             if word.startswith(p) and len(word) - len(p) >= 4:

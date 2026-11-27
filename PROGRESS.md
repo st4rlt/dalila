@@ -177,3 +177,9 @@ cd backend
   + Gabès (port), "el bank 7ab menni wra9a ... kridi" -> attestation d'insertion d'hypothèque, 50 DT, in arabizi.
   CHOIX tags inside a sentence are turned back into text. 104 tests pass. Not done: learning loop (BF18/19/21),
   OWL reasoner check (rdflib parse + SPARQL per family only).
+- **Test run 1 (27 Nov night)** — first full LLM run: 41/45 = 91 % (fr 12/12, en 6/6, de 4/4, tr 4/4, ar 4/5,
+  tn 7/8, dz 2/3, ly 2/3). All 4 failures: zone names in Arabic letters not found. Fixed in `agent/places.py`:
+  Arabic punctuation "؟،؛" split from words ("المرج؟"); a word of 5+ letters also matches with one inner long vowel
+  dropped ("الشوطرانة" -> DB "شطرانة"); a full vowel skeleton was tried and dropped (false hits: "مطار" -> Mateur,
+  "ميزانية" -> Mazouna). Rerun ar/tn/dz/ly: 19/19. Runner fixed (Tag objects crashed it; errors no longer stop the
+  run). `.env`: paid Gemma is now primary (the free one made answers wait up to 45 s): most answers 1-5 s, max 13 s.
