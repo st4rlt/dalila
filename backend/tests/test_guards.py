@@ -89,3 +89,10 @@ def test_number_guard_catches_invented_total() -> None:
 
 def test_number_guard_allows_user_numbers() -> None:
     assert number_guard("Pour 5000 m² :", TOOL, ["terrain de 5000 m2"]) == []
+
+
+def test_inline_choix_becomes_text() -> None:
+    from agent.graph import clean_tags
+
+    answer = "l'[[CHOIX:APIA]], car X.\n\n[[CHOIX:Détails]] [[CHOIX:Autres zones]]"
+    assert clean_tags(answer, []) == "l'APIA, car X.\n\n[[CHOIX:Détails]] [[CHOIX:Autres zones]]"

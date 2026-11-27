@@ -12,9 +12,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from agent.language import arabizi_to_arabic, detect
 from agent.places import ZONES, find_lot_and_gouv
 
-ZONE_NAMES: dict[int, str] = {int(z["code_zone"]): z["fr"] for z in ZONES}
 from tools import db
+
+ZONE_NAMES: dict[int, str] = {int(z["code_zone"]): z["fr"] for z in ZONES}
 from tools.knowledge import search_knowledge as _search_knowledge
+from tools.ontology import find_concepts
 
 NOT_FOUND = "NOT_FOUND"
 DB_ERROR = "DB_ERROR: data temporarily unavailable"
@@ -123,4 +125,31 @@ def compare_zones(zones: list[str]) -> str:
     return _json(result) if result else NOT_FOUND
 
 
-TOOLS = (search_lots, zone_details, search_knowledge, zones_near, compare_zones)
+@tool
+def find_concept(text: str) -> str:
+    """AFI ontology, for a word or need in any language: an investment sector (fishing, textile, food...) -> the
+    competent public body (APII, APIA, TIA, FIPA...), useful amenities and the map zones closest to them;
+    an AFI service (land certificate, mortgage paper for a bank loan, mainlevée, certified copy, auction...)
+    -> the AFI validated answer (steps, documents, fees). Pass the user's words."""
+    concepts = find_concepts(text)
+    if not concepts:
+        return NOT_FOUND
+    out: dict = {"concepts": concepts}
+    try:
+        sector = next((c for c in concepts if c["family"] == "Secteur" and c.get("useful_amenities")), None)
+        if sector:
+            for need in sector["useful_amenities"]:
+                zones = db.zones_by_amenity(need["com_id"], limit=4)
+                if zones:
+                    out["zones_near_" + need["amenity"]] = zones
+                    break
+        ids = [i for c in concepts if c["family"] in ("Service AFI", "Démarche", "Incitation")
+               for i in c.get("validated_answer_ids", [])][:2]
+        if ids:
+            out["validated_answers"] = db.validated_answers(ids)
+    except SQLAlchemyError:
+        out["note"] = DB_ERROR
+    return _json(out)
+
+
+TOOLS = (search_lots, zone_details, search_knowledge, zones_near, compare_zones, find_concept)

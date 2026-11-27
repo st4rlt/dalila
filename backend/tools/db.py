@@ -370,6 +370,41 @@ def zones_near(zone_id: Optional[int] = None, gouv_id: Optional[int] = None, lim
     return result[:max(1, min(limit, 10))]
 
 
+def validated_answers(ids: list[int], max_chars: int = 500) -> list[dict]:
+    """AFI validated answers (chatbot_connaissances) by id, for ontology services and procedures."""
+    if not ids:
+        return []
+    marks = ", ".join(f":i{n}" for n in range(len(ids)))
+    rows = _rows(f"SELECT id, question, reponse FROM chatbot_connaissances WHERE actif = 1 AND id IN ({marks}) "
+                 "ORDER BY id", **{f"i{n}": int(v) for n, v in enumerate(ids)})
+    return [{"title": "Réponse validée AFI", "ref": r["question"].strip()[:120], "text": r["reponse"].strip()[:max_chars]}
+            for r in rows]
+
+
+DISTANCE_KINDS = {1, 2, 3, 4, 5}  # com_ids whose zc_distance is in km (others are capacities)
+
+
+def zones_by_amenity(com_id: int, limit: int = 5, only_available: bool = True) -> list[dict]:
+    """Map zones closest to an amenity kind (port, airport, station, motorway), with available lots and price."""
+    if com_id not in DISTANCE_KINDS:
+        return []
+    dist = {r["code_zone"]: float(r["d"]) for r in _rows(
+        "SELECT code_zone, MIN(zc_distance) AS d FROM zone_commodites WHERE com_id = :c AND zc_distance IS NOT NULL "
+        "GROUP BY code_zone", c=com_id)}
+    available = _available_by_zone()
+    result = []
+    for z in list_zones():
+        n = int(available.get(z["id"], {}).get("n", 0))
+        if z["id"] not in dist or (only_available and n == 0):
+            continue
+        d = dist[z["id"]]
+        result.append({"zone_id": z["id"], "zone": z["name_fr"], "governorate": z["governorate"],
+                       "amenity_distance_km": int(d) if d == int(d) else d,
+                       "available_lots": n, "price_m2": z["price_m2"]})
+    result.sort(key=lambda r: r["amenity_distance_km"])
+    return result[:max(1, min(limit, 10))]
+
+
 _KEY_AMENITIES = {1: "airport", 2: "port", 4: "motorway"}
 
 

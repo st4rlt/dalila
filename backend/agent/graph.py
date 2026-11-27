@@ -4,6 +4,7 @@ Language/script are detected before the graph (agent/language.py) and given to t
 """
 import json
 import logging
+import re
 from typing import Annotated, Optional, TypedDict
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
@@ -20,6 +21,7 @@ from agent.tools import DB_ERROR, NOT_FOUND, TOOLS
 from app.config import get_settings
 from app.schemas import Source
 from app.tags import parse_tags
+from tools.ontology import concept_hints
 
 log = logging.getLogger(__name__)
 MAX_TOOL_ROUNDS = 4
@@ -108,7 +110,8 @@ def place_hints(message: str) -> str:
         parts.append("governorates: " + ", ".join(g["nom"] for g in p["gouvs"]))
     if p["zones"]:
         parts.append("zones: " + ", ".join(f"{z['nom']} (id {z['code_zone']})" for z in p["zones"][:5]))
-    return ("Places detected in the user's message: " + "; ".join(parts)) if parts else ""
+    lines = [("Places detected in the user's message: " + "; ".join(parts)) if parts else "", concept_hints(message)]
+    return "\n".join(line for line in lines if line)
 
 
 def to_messages(history: list[dict], message: str) -> list[BaseMessage]:
@@ -135,7 +138,8 @@ def clean_tags(answer: str, tool_outputs: list[str]) -> str:
     for tag in parse_tags(answer):
         if tag.type in ("ZONE", "LOT") and tag.id and tag.id not in blob:
             answer = answer.replace(tag.raw, tag.label)
-    return answer
+    # CHOIX buttons belong at the end: one followed by more text on its line is turned back into plain text
+    return re.sub(r"\[\[CHOIX:([^\]]*)\]\](?=[^\n\[]*[^\s\[])", r"\1", answer)
 
 
 def sources_from(tool_msgs: list[ToolMessage]) -> list[Source]:
@@ -145,11 +149,13 @@ def sources_from(tool_msgs: list[ToolMessage]) -> list[Source]:
         sources.append(Source(title="Base de données AFI", ref="zones et lots"))
     seen = set()
     for m in tool_msgs:
-        if m.name == "search_knowledge" and m.content.startswith("["):
+        if m.name in ("search_knowledge", "find_concept") and m.content.startswith(("[", "{")):
             try:
                 hits = json.loads(m.content)
             except ValueError:
                 continue
+            if isinstance(hits, dict):  # find_concept: only its validated answers are citable
+                hits = hits.get("validated_answers", [])
             for hit in hits:
                 key = (hit.get("title"), hit.get("ref"))
                 if key not in seen:

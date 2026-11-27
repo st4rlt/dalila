@@ -12,7 +12,7 @@ Demo: Sat 28 Nov 2026, 14:00 (ESPRIT). Feature freeze: Sat 10:00.
 | 6 | Language/script detection, arabizi, number guard, zones_near, compare_zones (AGENT) | 23:00 | ✅ done |
 | 7 | Hybrid search (keyword 0.4 / semantic 0.6) over cahier_text + validated answers (SEARCH teammate + AGENT) | 18:00 v1, 20:00 full | ✅ done |
 | 8a | Test runner + questions.csv, /feedback, /admin/unanswered, /admin/scores | Sat <10:00 | done |
-| 8b | (optional) ontology dalila.ttl + find_concept | Sat <12:00 | |
+| 8b | Ontology dalila.ttl + find_concept (spec BF16/17/20/22) | Sat <12:00 | done |
 
 Team split, interface and sync points: see [TEAM.md](TEAM.md). BERT fine-tuning: dropped (27 Nov).
 
@@ -75,7 +75,8 @@ cd backend
 .\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
 .\.venv\Scripts\python -m pytest -q
 .\.venv\Scripts\python -X utf8 -m tests.run_tests --dry      # language detection only, free
-.\.venv\Scripts\python -X utf8 -m tests.run_tests            # 41 questions, 8 languages (uses OpenRouter)
+.\.venv\Scripts\python -X utf8 -m tests.run_tests            # 45 questions, 8 languages (uses OpenRouter)
+.\.venv\Scripts\python -X utf8 -m scripts.build_ontology     # core.ttl + DB places -> ontology/dalila.ttl
 ```
 
 ## Log
@@ -140,3 +141,14 @@ cd backend
   `tests/run_tests.py` scores per language, writes `tests/last_scores.json`; `--dry` = detection only: language
   39/41, script 41/41. 75 tests pass. Full LLM run waits for the OpenRouter credit.
   Data note: BIR EL KASSAA has prixunitaire = 2022 in the DB (looks like a year, not a price) — ask AFI.
+- **Step 8b** — ontology. `ontology/core.ttl` (hand-written, OWL 2 + SKOS): the 9 families of spec IV.5 (Lieu, Lot,
+  Secteur, Commodité, Démarche, Incitation, Organisme, Projet, Service AFI), labels in fr/en/ar/de/tr + Tunisian
+  (`aeb`, arabizi `aeb-Latn`), Algerian (`arq-Latn`), Libyan (`ayl`); links to the DB by id (comId, codeZone,
+  gouvId, connaissanceId). `scripts/build_ontology.py` adds 24 governorates + 50 visible zones -> `ontology/dalila.ttl`
+  (1504 triples, committed). `tools/ontology.py`: label matching (accents, Arabic letter forms and prefixes, plural /
+  Turkish suffixes), `describe`, `sparql`. Agent: concept hints in the system prompt (free, no LLM call) +
+  tool `find_concept` (sector -> body + useful amenities + zones nearest to that amenity via
+  `db.zones_by_amenity`; service -> AFI validated answer, cited). Spec examples tried live: "projet de pêche" -> APIA
+  + Gabès (port), "el bank 7ab menni wra9a ... kridi" -> attestation d'insertion d'hypothèque, 50 DT, in arabizi.
+  CHOIX tags inside a sentence are turned back into text. 104 tests pass. Not done: learning loop (BF18/19/21),
+  OWL reasoner check (rdflib parse + SPARQL per family only).

@@ -40,3 +40,7 @@ tr01,tr,latin,Choutrana'da metrekare fiyatı ne kadar?,answer,100
 tr02,tr,latin,Ras El Morj'da boş arsa var mı?,answer,54|932119
 tr03,tr,latin,Sanayi arsası satın almak için hangi belgeler gerekli?,answer,başvuru|belge|dosya
 tr04,tr,latin,Dün maçı kim kazandı?,refusal,
+fr11,fr,latin,Je veux lancer un projet de pêche : quelle zone et quel organisme ?,answer,APIA
+fr12,fr,latin,La banque me demande un papier pour mon prêt,answer,hypothèque
+en06,en,latin,My bank asks me for a paper for my loan,answer,mortgage
+tn08,tn,latin,el bank 7ab menni wra9a bech ya3tini kridi,answer,hypoth|ipot|rahn|rahan

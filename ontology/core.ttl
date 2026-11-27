@@ -1,0 +1,362 @@
+@prefix dal:  <https://afi.nat.tn/ontology/dalila#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# Dalila 2.0 ontology (OWL 2 + SKOS labels). Hand-written core: the 9 concept families of the AFI spec (IV.5).
+# backend/scripts/build_ontology.py adds governorates and visible zones from MariaDB -> ontology/dalila.ttl.
+# Prices, statuses and availability stay in MariaDB: the graph only keeps the ids (codeZone, gouvId, comId).
+# Language tags: fr, en, ar, de, tr; aeb = Tunisian (Arabic letters), aeb-Latn = Tunisian arabizi,
+# arq-Latn = Algerian arabizi, ayl = Libyan.
+
+<https://afi.nat.tn/ontology/dalila> a owl:Ontology ;
+    rdfs:label "Ontologie Dalila (AFI)"@fr ;
+    owl:versionInfo "2026-11-27" .
+
+skos:prefLabel a owl:AnnotationProperty .
+skos:altLabel a owl:AnnotationProperty .
+skos:definition a owl:AnnotationProperty .
+
+# ---------------- families (classes) ----------------
+
+dal:Lieu a owl:Class ; skos:prefLabel "Lieu"@fr, "Place"@en, "مكان"@ar .
+dal:Gouvernorat a owl:Class ; rdfs:subClassOf dal:Lieu ;
+    skos:prefLabel "Gouvernorat"@fr, "Governorate"@en, "ولاية"@ar, "Gouvernement"@de, "Vilayet"@tr ;
+    skos:altLabel "wileya"@aeb-Latn, "wilaya"@aeb-Latn, "région"@fr, "region"@en, "Region"@de, "bölge"@tr .
+dal:ZoneIndustrielle a owl:Class ; rdfs:subClassOf dal:Lieu ;
+    skos:prefLabel "Zone industrielle"@fr, "Industrial zone"@en, "منطقة صناعية"@ar, "Industriegebiet"@de,
+        "Sanayi bölgesi"@tr ;
+    skos:altLabel "zone"@fr, "zi"@fr, "industrial park"@en, "industrial estate"@en, "Gewerbegebiet"@de,
+        "organize sanayi"@tr, "mante9a sina3iya"@aeb-Latn, "zone industrielle"@aeb-Latn, "المنطقة الصناعية"@aeb,
+        "zone sina3iya"@arq-Latn, "منطقة صناعية"@ayl .
+
+dal:Lot a owl:Class ;
+    skos:prefLabel "Lot industriel"@fr, "Industrial plot"@en, "مقسم صناعي"@ar, "Industriegrundstück"@de,
+        "Sanayi arsası"@tr ;
+    skos:altLabel "lot"@fr, "terrain"@fr, "parcelle"@fr, "plot"@en, "land"@en, "lot"@en, "parcel"@en,
+        "أرض"@ar, "قطعة أرض"@ar, "مقسم"@ar, "مقاسم"@ar, "عقار"@ar, "Grundstück"@de, "Parzelle"@de, "Baugrundstück"@de,
+        "arsa"@tr, "parsel"@tr, "arazi"@tr, "9at3a"@aeb-Latn, "9ta3"@aeb-Latn, "ard"@aeb-Latn, "lard"@aeb-Latn,
+        "مقسم"@aeb, "قطعة"@aeb, "terrain"@arq-Latn, "9it3a"@arq-Latn, "قطعة أرض"@ayl, "gat3a"@ayl ;
+    skos:definition "Terrain d'une zone industrielle de l'AFI ; superficie, statut et prix sont lus dans la base."@fr ;
+    dal:outil "search_lots" .
+
+dal:StatutLot a owl:Class ; skos:prefLabel "Statut d'un lot"@fr, "Plot status"@en, "حالة المقسم"@ar .
+
+dal:Secteur a owl:Class ;
+    skos:prefLabel "Secteur d'activité"@fr, "Business sector"@en, "قطاع النشاط"@ar, "Branche"@de, "Sektör"@tr ;
+    skos:altLabel "activité"@fr, "secteur"@fr, "sector"@en, "industry"@en, "قطاع"@ar, "nachat"@aeb-Latn .
+
+dal:Commodite a owl:Class ;
+    skos:prefLabel "Commodité"@fr, "Amenity"@en, "مرفق"@ar, "Infrastruktur"@de, "Altyapı"@tr ;
+    skos:altLabel "proximité"@fr, "infrastructure"@en, "utilities"@en, "مرافق"@ar .
+
+dal:Demarche a owl:Class ;
+    skos:prefLabel "Démarche"@fr, "Procedure"@en, "إجراء"@ar, "Verfahren"@de, "İşlem"@tr ;
+    skos:altLabel "procédure"@fr, "étapes"@fr, "steps"@en, "إجراءات"@ar, "Ablauf"@de, "prosedür"@tr,
+        "ijra2at"@aeb-Latn, "lwra9"@aeb-Latn .
+
+dal:Incitation a owl:Class ;
+    skos:prefLabel "Incitation à l'investissement"@fr, "Investment incentive"@en, "حوافز الاستثمار"@ar,
+        "Investitionsanreiz"@de, "Yatırım teşviki"@tr ;
+    skos:altLabel "incitation"@fr, "avantage"@fr, "aide"@fr, "subvention"@fr, "incentive"@en, "grant"@en,
+        "subsidy"@en, "حوافز"@ar, "منحة"@ar, "Förderung"@de, "Subvention"@de, "teşvik"@tr, "hibe"@tr,
+        "7awafez"@aeb-Latn, "minha"@aeb-Latn, "منحة"@aeb .
+
+dal:Organisme a owl:Class ;
+    skos:prefLabel "Organisme"@fr, "Public body"@en, "هيكل عمومي"@ar, "Behörde"@de, "Kurum"@tr ;
+    skos:altLabel "agence"@fr, "agency"@en, "وكالة"@ar, "Agentur"@de, "ajans"@tr .
+
+dal:Projet a owl:Class ;
+    skos:prefLabel "Projet d'investissement"@fr, "Investment project"@en, "مشروع استثماري"@ar,
+        "Investitionsprojekt"@de, "Yatırım projesi"@tr ;
+    skos:altLabel "projet"@fr, "project"@en, "مشروع"@ar, "Projekt"@de, "proje"@tr, "machrou3"@aeb-Latn,
+        "mashrou3"@arq-Latn, "مشروع"@aeb .
+
+dal:ServiceAFI a owl:Class ;
+    skos:prefLabel "Service de l'AFI"@fr, "AFI service"@en, "خدمة الوكالة العقارية الصناعية"@ar,
+        "AFI-Dienstleistung"@de, "AFI hizmeti"@tr .
+
+# ---------------- properties ----------------
+
+dal:situeDans a owl:ObjectProperty ; rdfs:domain dal:ZoneIndustrielle ; rdfs:range dal:Gouvernorat ;
+    skos:prefLabel "situé dans"@fr .
+dal:organismeCompetent a owl:ObjectProperty ; rdfs:range dal:Organisme ; skos:prefLabel "organisme compétent"@fr .
+dal:necessite a owl:ObjectProperty ; rdfs:domain dal:Secteur ; rdfs:range dal:Commodite ;
+    skos:prefLabel "a besoin de"@fr .
+dal:etapeDe a owl:ObjectProperty ; rdfs:range dal:Demarche ; skos:prefLabel "étape de"@fr .
+dal:concerne a owl:ObjectProperty ; skos:prefLabel "concerne"@fr .
+dal:aPourSecteur a owl:ObjectProperty ; rdfs:domain dal:Projet ; rdfs:range dal:Secteur .
+dal:aPourStatut a owl:ObjectProperty ; rdfs:domain dal:Lot ; rdfs:range dal:StatutLot .
+
+dal:codeZone a owl:DatatypeProperty ; rdfs:domain dal:ZoneIndustrielle ; rdfs:range xsd:integer ;
+    rdfs:comment "zones.code_zone in MariaDB"@fr .
+dal:gouvId a owl:DatatypeProperty ; rdfs:domain dal:Gouvernorat ; rdfs:range xsd:integer .
+dal:comId a owl:DatatypeProperty ; rdfs:domain dal:Commodite ; rdfs:range xsd:integer ;
+    rdfs:comment "zone_commodites.com_id in MariaDB"@fr .
+dal:connaissanceId a owl:DatatypeProperty ; rdfs:range xsd:integer ;
+    rdfs:comment "chatbot_connaissances.id: AFI validated answer"@fr .
+dal:siteWeb a owl:DatatypeProperty ; rdfs:range xsd:anyURI .
+dal:outil a owl:DatatypeProperty ; rdfs:range xsd:string ; rdfs:comment "Dalila tool to call"@fr .
+dal:pourquoi a owl:AnnotationProperty ; rdfs:comment "why a sector needs an amenity or a body (advice)"@fr .
+
+dal:Disponible a dal:StatutLot ; skos:prefLabel "Disponible"@fr, "Available"@en, "متوفر"@ar, "verfügbar"@de,
+    "müsait"@tr ; skos:altLabel "libre"@fr, "free"@en, "شاغر"@ar, "frei"@de, "boş"@tr, "fadhya"@aeb-Latn,
+    "fergha"@aeb-Latn, "فاضية"@aeb, "disponible"@aeb-Latn .
+dal:EnEnchere a dal:StatutLot ; skos:prefLabel "En vente aux enchères"@fr, "At auction"@en, "بالبتة"@ar .
+dal:NonDisponible a dal:StatutLot ; skos:prefLabel "Non disponible"@fr, "Not available"@en, "غير متوفر"@ar .
+
+# ---------------- organismes ----------------
+
+dal:AFI a dal:Organisme ; skos:prefLabel "AFI — Agence Foncière Industrielle"@fr,
+    "AFI — Industrial Land Agency"@en, "الوكالة العقارية الصناعية"@ar ;
+    skos:altLabel "afi"@fr, "agence foncière industrielle"@fr, "industrial land agency"@en, "الوكالة العقارية"@ar ;
+    skos:definition "Aménage les zones industrielles et vend les lots."@fr ;
+    dal:siteWeb "https://www.afi.nat.tn"^^xsd:anyURI ; dal:connaissanceId 39, 40 .
+dal:APII a dal:Organisme ; skos:prefLabel "APII — Agence de Promotion de l'Industrie et de l'Innovation"@fr,
+    "APII — Industry and Innovation Promotion Agency"@en, "وكالة النهوض بالصناعة والتجديد"@ar ;
+    skos:altLabel "apii"@fr, "cepi"@fr ;
+    skos:definition "Déclaration des projets industriels et de services (attestation de dépôt), études du CEPI."@fr ;
+    dal:siteWeb "https://www.tunisieindustrie.nat.tn"^^xsd:anyURI ; dal:connaissanceId 42, 51 .
+dal:APIA a dal:Organisme ; skos:prefLabel "APIA — Agence de Promotion des Investissements Agricoles"@fr,
+    "APIA — Agricultural Investment Promotion Agency"@en, "وكالة النهوض بالاستثمارات الفلاحية"@ar ;
+    skos:altLabel "apia"@fr ;
+    skos:definition "Projets agricoles, de pêche et d'aquaculture, et première transformation."@fr ;
+    dal:siteWeb "https://www.apia.com.tn"^^xsd:anyURI .
+dal:TIA a dal:Organisme ; skos:prefLabel "TIA — Tunisia Investment Authority"@fr, "TIA — Tunisia Investment Authority"@en,
+    "الهيئة التونسية للاستثمار"@ar ; skos:altLabel "tia"@fr ;
+    skos:definition "Grands projets et projets d'intérêt national ; guide de l'investisseur."@fr ;
+    dal:siteWeb "https://www.tia.gov.tn"^^xsd:anyURI .
+dal:FIPA a dal:Organisme ; skos:prefLabel "FIPA — Agence de Promotion de l'Investissement Extérieur"@fr,
+    "FIPA — Foreign Investment Promotion Agency"@en, "وكالة النهوض بالاستثمار الخارجي"@ar ;
+    skos:altLabel "fipa"@fr, "investissement étranger"@fr, "foreign investor"@en, "investisseur étranger"@fr,
+        "ausländischer Investor"@de, "yabancı yatırımcı"@tr ;
+    skos:definition "Accompagne les investisseurs étrangers."@fr ;
+    dal:siteWeb "https://www.investintunisia.tn"^^xsd:anyURI .
+dal:INS a dal:Organisme ; skos:prefLabel "INS — Institut National de la Statistique"@fr,
+    "INS — National Statistics Institute"@en, "المعهد الوطني للإحصاء"@ar ; skos:altLabel "ins"@fr ;
+    dal:siteWeb "https://www.ins.tn"^^xsd:anyURI .
+dal:SICAD a dal:Organisme ; skos:prefLabel "SICAD — portail des démarches administratives"@fr,
+    "SICAD — administrative procedures portal"@en, "بوابة الإجراءات الإدارية"@ar ; skos:altLabel "sicad"@fr ;
+    dal:siteWeb "https://www.sicad.gov.tn"^^xsd:anyURI .
+
+# ---------------- commodités (com_id = zone_commodites.com_id) ----------------
+
+dal:Aeroport a dal:Commodite ; dal:comId 1 ; skos:prefLabel "Aéroport"@fr, "Airport"@en, "مطار"@ar,
+    "Flughafen"@de, "Havalimanı"@tr ; skos:altLabel "matar"@aeb-Latn, "aéroport"@aeb-Latn, "havaalanı"@tr .
+dal:Port a dal:Commodite ; dal:comId 2 ; skos:prefLabel "Port"@fr, "Port"@en, "ميناء"@ar, "Hafen"@de,
+    "Liman"@tr ; skos:altLabel "seaport"@en, "harbour"@en, "مرسى"@ar, "port"@aeb-Latn, "mina"@aeb-Latn,
+    "marsa"@aeb-Latn .
+dal:Gare a dal:Commodite ; dal:comId 3 ; skos:prefLabel "Gare ferroviaire"@fr, "Railway station"@en,
+    "محطة قطار"@ar, "Bahnhof"@de, "Tren istasyonu"@tr ; skos:altLabel "gare"@fr, "train"@en, "rail"@en,
+    "قطار"@ar, "Bahn"@de, "tren"@tr, "tran"@aeb-Latn, "train"@aeb-Latn .
+dal:Autoroute a dal:Commodite ; dal:comId 4 ; skos:prefLabel "Autoroute"@fr, "Motorway"@en, "طريق سيارة"@ar,
+    "Autobahn"@de, "Otoyol"@tr ; skos:altLabel "highway"@en, "autoroute"@aeb-Latn, "otoroute"@aeb-Latn .
+dal:RouteNationale a dal:Commodite ; dal:comId 5 ; skos:prefLabel "Route nationale"@fr, "National road"@en,
+    "طريق وطنية"@ar, "Bundesstraße"@de, "Devlet yolu"@tr .
+dal:Electricite a dal:Commodite ; dal:comId 6 ; skos:prefLabel "Électricité"@fr, "Electricity"@en, "كهرباء"@ar,
+    "Strom"@de, "Elektrik"@tr ; skos:altLabel "steg"@fr, "power"@en, "dhaw"@aeb-Latn, "kahraba"@aeb-Latn,
+    "الضو"@aeb, "elektrik"@tr .
+dal:Eau a dal:Commodite ; dal:comId 7 ; skos:prefLabel "Eau potable"@fr, "Drinking water"@en,
+    "ماء صالح للشرب"@ar, "Trinkwasser"@de, "İçme suyu"@tr ; skos:altLabel "eau"@fr, "sonede"@fr, "water"@en,
+    "ماء"@ar, "Wasser"@de, "el ma"@aeb-Latn .
+dal:Gaz a dal:Commodite ; dal:comId 8 ; skos:prefLabel "Gaz naturel"@fr, "Natural gas"@en, "غاز طبيعي"@ar,
+    "Erdgas"@de, "Doğalgaz"@tr ; skos:altLabel "gaz"@fr, "gas"@en, "غاز"@ar, "Gas"@de, "gaz"@aeb-Latn .
+dal:Maintenance a dal:Commodite ; dal:comId 10 ; skos:prefLabel "Maintenance"@fr, "Maintenance"@en, "صيانة"@ar .
+dal:Telephone a dal:Commodite ; dal:comId 11 ; skos:prefLabel "Réseau téléphonique"@fr, "Telephone network"@en,
+    "شبكة هاتفية"@ar, "Telefonnetz"@de, "Telefon ağı"@tr ; skos:altLabel "internet"@fr, "fibre"@fr,
+    "internet"@en, "انترنت"@ar .
+dal:Assainissement a dal:Commodite ; dal:comId 12 ; skos:prefLabel "Assainissement (ONAS)"@fr,
+    "Sewerage"@en, "تطهير"@ar, "Abwasser"@de, "Kanalizasyon"@tr ; skos:altLabel "assainissement"@fr, "onas"@fr .
+
+# ---------------- secteurs (advice: organisme + commodités utiles) ----------------
+
+dal:Peche a dal:Secteur ; skos:prefLabel "Pêche et aquaculture"@fr, "Fishing and aquaculture"@en,
+    "الصيد البحري وتربية الأحياء المائية"@ar, "Fischerei"@de, "Balıkçılık"@tr ;
+    skos:altLabel "pêche"@fr, "poisson"@fr, "aquaculture"@fr, "fishing"@en, "fish"@en, "seafood"@en,
+    "صيد"@ar, "سمك"@ar, "حوت"@aeb, "Fisch"@de, "Aquakultur"@de, "balık"@tr, "su ürünleri"@tr, "7out"@aeb-Latn,
+    "sayd"@aeb-Latn, "7ouwet"@aeb-Latn, "7out"@arq-Latn, "حوت"@ayl ;
+    dal:organismeCompetent dal:APIA ; dal:necessite dal:Port, dal:Eau ;
+    dal:pourquoi "Les projets de pêche relèvent de l'APIA ; un port proche facilite le débarquement et l'export."@fr .
+dal:Agriculture a dal:Secteur ; skos:prefLabel "Agriculture"@fr, "Agriculture"@en, "فلاحة"@ar,
+    "Landwirtschaft"@de, "Tarım"@tr ; skos:altLabel "agricole"@fr, "farming"@en, "زراعة"@ar, "filaha"@aeb-Latn,
+    "flaha"@aeb-Latn ;
+    dal:organismeCompetent dal:APIA ; dal:necessite dal:Eau, dal:RouteNationale ;
+    dal:pourquoi "Les investissements agricoles relèvent de l'APIA ; l'eau et l'accès routier comptent."@fr .
+dal:Agroalimentaire a dal:Secteur ; skos:prefLabel "Agroalimentaire"@fr, "Food industry"@en,
+    "الصناعات الغذائية"@ar, "Lebensmittelindustrie"@de, "Gıda sanayi"@tr ;
+    skos:altLabel "agro-alimentaire"@fr, "alimentaire"@fr, "conserverie"@fr, "huile d'olive"@fr, "food"@en,
+    "food processing"@en, "olive oil"@en, "غذائية"@ar, "زيت الزيتون"@ar, "Lebensmittel"@de, "gıda"@tr,
+    "zitoun"@aeb-Latn, "makla"@aeb-Latn ;
+    dal:organismeCompetent dal:APII, dal:APIA ; dal:necessite dal:Eau, dal:Electricite, dal:Assainissement ;
+    dal:connaissanceId 58 ;
+    dal:pourquoi "Déclaration à l'APII (l'APIA pour la première transformation agricole) ; eau, électricité et assainissement sont indispensables."@fr .
+dal:Textile a dal:Secteur ; skos:prefLabel "Textile et habillement"@fr, "Textile and clothing"@en,
+    "النسيج والملابس"@ar, "Textil"@de, "Tekstil"@tr ;
+    skos:altLabel "textile"@fr, "confection"@fr, "vêtements"@fr, "clothing"@en, "garment"@en, "نسيج"@ar,
+    "خياطة"@ar, "Bekleidung"@de, "konfeksiyon"@tr, "khiata"@aeb-Latn, "7wayej"@aeb-Latn ;
+    dal:organismeCompetent dal:APII ; dal:necessite dal:Electricite, dal:Port ;
+    dal:pourquoi "Secteur souvent exportateur : déclaration à l'APII, électricité et accès à un port."@fr .
+dal:MateriauxConstruction a dal:Secteur ; skos:prefLabel "Matériaux de construction et céramique"@fr,
+    "Building materials and ceramics"@en, "مواد البناء والخزف"@ar, "Baustoffe"@de, "İnşaat malzemeleri"@tr ;
+    skos:altLabel "céramique"@fr, "carrelage"@fr, "briqueterie"@fr, "ciment"@fr, "ceramics"@en, "cement"@en,
+    "خزف"@ar, "اسمنت"@ar, "Keramik"@de, "seramik"@tr, "çimento"@tr, "brik"@aeb-Latn ;
+    dal:organismeCompetent dal:APII ; dal:necessite dal:Gaz, dal:Electricite, dal:Autoroute ;
+    dal:connaissanceId 59 ;
+    dal:pourquoi "Les fours consomment du gaz naturel ; les produits lourds demandent un accès autoroutier."@fr .
+dal:Mecanique a dal:Secteur ; skos:prefLabel "Industries mécaniques et métallurgiques"@fr,
+    "Mechanical and metal industries"@en, "الصناعات الميكانيكية والمعدنية"@ar, "Metallindustrie"@de,
+    "Metal sanayi"@tr ; skos:altLabel "mécanique"@fr, "métallurgie"@fr, "automobile"@fr, "metal"@en,
+    "automotive"@en, "ميكانيك"@ar, "Maschinenbau"@de, "otomotiv"@tr, "mechanique"@aeb-Latn ;
+    dal:organismeCompetent dal:APII ; dal:necessite dal:Electricite, dal:Autoroute, dal:Port ;
+    dal:connaissanceId 60 ;
+    dal:pourquoi "Forte consommation électrique ; autoroute et port pour les pièces et l'export."@fr .
+dal:Electrique a dal:Secteur ; skos:prefLabel "Industries électriques et électroniques"@fr,
+    "Electrical and electronics industry"@en, "الصناعات الكهربائية والإلكترونية"@ar, "Elektronik"@de,
+    "Elektronik sanayi"@tr ; skos:altLabel "électronique"@fr, "câblage"@fr, "electronics"@en, "wiring"@en,
+    "إلكترونيك"@ar, "kablo"@tr ;
+    dal:organismeCompetent dal:APII ; dal:necessite dal:Electricite, dal:Aeroport, dal:Telephone ;
+    dal:pourquoi "Composants légers souvent expédiés par avion ; réseau et électricité fiables."@fr .
+dal:Chimie a dal:Secteur ; skos:prefLabel "Chimie et plasturgie"@fr, "Chemicals and plastics"@en,
+    "الكيمياء والبلاستيك"@ar, "Chemie"@de, "Kimya"@tr ; skos:altLabel "chimie"@fr, "plastique"@fr,
+    "chemicals"@en, "plastic"@en, "كيمياء"@ar, "بلاستيك"@ar, "Kunststoff"@de, "plastik"@tr, "plastic"@aeb-Latn ;
+    dal:organismeCompetent dal:APII ; dal:necessite dal:Gaz, dal:Assainissement, dal:Port ;
+    dal:pourquoi "Procédés gourmands en gaz ; rejets à traiter (assainissement) ; matières premières par port."@fr .
+dal:Cuir a dal:Secteur ; skos:prefLabel "Cuir et chaussures"@fr, "Leather and footwear"@en,
+    "الجلود والأحذية"@ar, "Leder und Schuhe"@de, "Deri ve ayakkabı"@tr ; skos:altLabel "cuir"@fr,
+    "chaussures"@fr, "leather"@en, "shoes"@en, "جلد"@ar, "أحذية"@ar, "Leder"@de, "deri"@tr, "sabbat"@aeb-Latn ;
+    dal:organismeCompetent dal:APII ; dal:necessite dal:Eau, dal:Assainissement ;
+    dal:pourquoi "Le tannage consomme de l'eau et produit des rejets à traiter."@fr .
+dal:Bois a dal:Secteur ; skos:prefLabel "Bois, papier et emballage"@fr, "Wood, paper and packaging"@en,
+    "الخشب والورق والتغليف"@ar, "Holz und Papier"@de, "Ahşap ve kağıt"@tr ; skos:altLabel "bois"@fr,
+    "meuble"@fr, "papeterie"@fr, "emballage"@fr, "wood"@en, "furniture"@en, "packaging"@en, "خشب"@ar,
+    "أثاث"@ar, "Holz"@de, "Möbel"@de, "ahşap"@tr, "mobilya"@tr, "7tab"@aeb-Latn, "khchab"@aeb-Latn ;
+    dal:organismeCompetent dal:APII ; dal:necessite dal:Electricite, dal:RouteNationale ;
+    dal:pourquoi "Déclaration à l'APII ; électricité et accès routier pour les matières volumineuses."@fr .
+dal:Logistique a dal:Secteur ; skos:prefLabel "Logistique et entreposage"@fr, "Logistics and warehousing"@en,
+    "اللوجستيك والتخزين"@ar, "Logistik"@de, "Lojistik"@tr ; skos:altLabel "logistique"@fr, "entrepôt"@fr,
+    "stockage"@fr, "warehouse"@en, "storage"@en, "مخزن"@ar, "تخزين"@ar, "Lager"@de, "depo"@tr,
+    "dépôt"@aeb-Latn, "makhzen"@aeb-Latn ;
+    dal:organismeCompetent dal:APII ; dal:necessite dal:Autoroute, dal:Port, dal:Gare ;
+    dal:pourquoi "Les flux de marchandises demandent autoroute, port et rail proches."@fr .
+dal:Pharmacie a dal:Secteur ; skos:prefLabel "Industrie pharmaceutique"@fr, "Pharmaceutical industry"@en,
+    "صناعة الأدوية"@ar, "Pharmaindustrie"@de, "İlaç sanayi"@tr ; skos:altLabel "pharmaceutique"@fr,
+    "médicaments"@fr, "pharma"@en, "medicines"@en, "أدوية"@ar, "Medikamente"@de, "ilaç"@tr, "dwa"@aeb-Latn ;
+    dal:organismeCompetent dal:APII ; dal:necessite dal:Electricite, dal:Eau, dal:Aeroport ;
+    dal:pourquoi "Production sensible : électricité et eau fiables ; export rapide par avion."@fr .
+
+# ---------------- démarches (connaissanceId = AFI validated answers) ----------------
+
+dal:Acquisition a dal:Demarche ; skos:prefLabel "Acquisition d'un lot"@fr, "Buying a plot"@en,
+    "اقتناء مقسم"@ar, "Kauf eines Grundstücks"@de, "Arsa satın alma"@tr ;
+    skos:altLabel "acheter"@fr, "achat"@fr, "acquérir"@fr, "buy"@en, "purchase"@en, "شراء"@ar, "اقتناء"@ar,
+    "kaufen"@de, "Kauf"@de, "satın almak"@tr, "satın"@tr, "nechri"@aeb-Latn, "chra"@aeb-Latn, "نشري"@aeb,
+    "nechri"@arq-Latn, "neshri"@ayl, "نشري"@ayl ;
+    dal:organismeCompetent dal:AFI ; dal:concerne dal:Lot ; dal:connaissanceId 12, 13, 15, 16 ;
+    dal:outil "search_knowledge" .
+dal:PiecesAFournir a dal:Demarche ; dal:etapeDe dal:Acquisition ;
+    skos:prefLabel "Pièces à fournir"@fr, "Documents to provide"@en, "الوثائق المطلوبة"@ar,
+    "Erforderliche Unterlagen"@de, "Gerekli belgeler"@tr ;
+    skos:altLabel "documents"@fr, "dossier"@fr, "pièces"@fr, "papiers"@fr, "documents"@en, "papers"@en,
+    "وثائق"@ar, "ملف"@ar, "أوراق"@ar, "Unterlagen"@de, "Dokumente"@de, "belgeler"@tr, "evrak"@tr,
+    "wra9"@aeb-Latn, "lwra9"@aeb-Latn, "awra9"@aeb-Latn, "dossier"@aeb-Latn, "الأوراق"@aeb,
+    "lwra9"@arq-Latn, "wra9"@ayl ;
+    dal:connaissanceId 14, 17, 25 ; dal:outil "search_knowledge" .
+dal:Enchere a dal:Demarche ; skos:prefLabel "Vente aux enchères publiques"@fr, "Public auction"@en,
+    "البتة العمومية"@ar, "Öffentliche Versteigerung"@de, "Açık artırma"@tr ;
+    skos:altLabel "enchère"@fr, "enchères"@fr, "adjudication"@fr, "auction"@en, "bid"@en, "بتة"@ar,
+    "مزاد"@ar, "Versteigerung"@de, "Auktion"@de, "ihale"@tr, "artırma"@tr, "bta"@aeb-Latn, "betta"@aeb-Latn,
+    "البتة"@aeb ;
+    dal:organismeCompetent dal:AFI ; dal:concerne dal:EnEnchere ; dal:connaissanceId 24, 25 ;
+    dal:outil "search_knowledge" .
+dal:DeclarationProjet a dal:Demarche ; skos:prefLabel "Déclaration du projet (APII)"@fr,
+    "Project declaration (APII)"@en, "التصريح بالمشروع"@ar, "Projektanmeldung"@de, "Proje beyanı"@tr ;
+    skos:altLabel "déclaration"@fr, "attestation de dépôt"@fr, "declaration"@en, "تصريح"@ar,
+    "Anmeldung"@de, "beyan"@tr, "tasri7"@aeb-Latn ;
+    dal:organismeCompetent dal:APII ; dal:connaissanceId 42, 51, 52, 53, 55 ; dal:outil "search_knowledge" .
+dal:Construction a dal:Demarche ; skos:prefLabel "Règles de construction (cahier des charges)"@fr,
+    "Building rules (zone specifications)"@en, "كراس الشروط"@ar, "Bauvorschriften"@de, "Yapı kuralları"@tr ;
+    skos:altLabel "cahier des charges"@fr, "hauteur"@fr, "construire"@fr, "recul"@fr, "permis de bâtir"@fr,
+    "building"@en, "height"@en, "construction"@en, "بناء"@ar, "ارتفاع"@ar, "كراس"@ar, "bauen"@de,
+    "Höhe"@de, "inşaat"@tr, "yükseklik"@tr, "bni"@aeb-Latn, "nebni"@aeb-Latn, "kras chourout"@aeb-Latn ;
+    dal:organismeCompetent dal:AFI ; dal:connaissanceId 87, 88, 89 ; dal:outil "search_knowledge" .
+
+# ---------------- incitations ----------------
+
+dal:PrimeInvestissement a dal:Incitation ; skos:prefLabel "Primes à l'investissement"@fr,
+    "Investment grants"@en, "منح الاستثمار"@ar, "Investitionszuschüsse"@de, "Yatırım hibeleri"@tr ;
+    skos:altLabel "prime"@fr, "primes"@fr, "fonds propres"@fr, "grant"@en, "premium"@en, "bonus"@en,
+    "منحة"@ar, "Zuschuss"@de, "prim"@tr, "minha"@aeb-Latn, "منحة"@aeb ;
+    dal:organismeCompetent dal:TIA, dal:APII ; dal:connaissanceId 54 ; dal:outil "search_knowledge" .
+dal:DeveloppementRegional a dal:Incitation ; skos:prefLabel "Prime de développement régional"@fr,
+    "Regional development grant"@en, "منحة التنمية الجهوية"@ar, "Regionalförderung"@de,
+    "Bölgesel kalkınma teşviki"@tr ;
+    skos:altLabel "développement régional"@fr, "zone de développement régional"@fr, "régions intérieures"@fr,
+    "regional development"@en, "inland regions"@en, "التنمية الجهوية"@ar, "المناطق الداخلية"@ar,
+    "tanmia jihawia"@aeb-Latn ;
+    dal:organismeCompetent dal:TIA ; dal:connaissanceId 13, 14, 36 ; dal:outil "search_knowledge" .
+dal:InteretNational a dal:Incitation ; skos:prefLabel "Projet d'intérêt national"@fr,
+    "Project of national interest"@en, "مشروع ذو أهمية وطنية"@ar ;
+    skos:altLabel "intérêt national"@fr, "national interest"@en, "أهمية وطنية"@ar ;
+    dal:organismeCompetent dal:TIA ; dal:outil "search_knowledge" .
+
+# ---------------- projet ----------------
+
+dal:Creation a dal:Projet ; skos:prefLabel "Création d'entreprise"@fr, "New business"@en, "إحداث مؤسسة"@ar,
+    "Unternehmensgründung"@de, "Şirket kurma"@tr ; skos:altLabel "créer"@fr, "création"@fr,
+    "new factory"@en, "إحداث"@ar, "gründen"@de, "kurmak"@tr, "n7el"@aeb-Latn, "na3mel machrou3"@aeb-Latn,
+    "نحل"@aeb ;
+    dal:etapeDe dal:DeclarationProjet ; dal:outil "search_knowledge" .
+dal:Extension a dal:Projet ; skos:prefLabel "Extension d'un projet"@fr, "Expansion"@en, "توسعة"@ar,
+    "Erweiterung"@de, "Genişleme"@tr ; skos:altLabel "extension"@fr, "agrandir"@fr, "expand"@en, "توسيع"@ar,
+    "nkabber"@aeb-Latn ; dal:connaissanceId 53 ; dal:outil "search_knowledge" .
+dal:Emplois a owl:DatatypeProperty ; rdfs:domain dal:Projet ; skos:prefLabel "Emplois créés"@fr, "Jobs"@en,
+    "مواطن الشغل"@ar ; skos:altLabel "emplois"@fr, "jobs"@en, "employees"@en, "شغل"@ar, "Arbeitsplätze"@de,
+    "istihdam"@tr, "khedma"@aeb-Latn .
+dal:Investissement a owl:DatatypeProperty ; rdfs:domain dal:Projet ; skos:prefLabel "Montant de l'investissement"@fr,
+    "Investment amount"@en, "قيمة الاستثمار"@ar ; skos:altLabel "budget"@fr, "investissement"@fr,
+    "budget"@en, "ميزانية"@ar, "Investition"@de, "yatırım"@tr, "flous"@aeb-Latn .
+
+# ---------------- services de l'AFI (spec IV.6, need phrases as labels) ----------------
+
+dal:ServiceAcquisition a dal:ServiceAFI ; skos:prefLabel "Acquisition d'un lot"@fr, "Buying a plot"@en,
+    "اقتناء مقسم"@ar ; dal:concerne dal:Acquisition ; dal:connaissanceId 12, 13, 14, 15, 16, 17 ;
+    dal:outil "search_knowledge" .
+dal:ServiceEnchere a dal:ServiceAFI ; skos:prefLabel "Vente aux enchères"@fr, "Public auction"@en,
+    "البتة العمومية"@ar ; dal:concerne dal:Enchere ; dal:connaissanceId 24, 25 ; dal:outil "search_knowledge" .
+dal:AttestationSituationFonciere a dal:ServiceAFI ; skos:prefLabel "Attestation de situation foncière"@fr,
+    "Land status certificate"@en, "شهادة في الوضعية العقارية"@ar, "Grundbuchbescheinigung"@de,
+    "Tapu durum belgesi"@tr ;
+    skos:altLabel "situation foncière"@fr, "situation du lot"@fr, "land status"@en, "الوضعية العقارية"@ar,
+    "chahedet wad3iya"@aeb-Latn ;
+    dal:connaissanceId 18 ; dal:outil "search_knowledge" .
+dal:AttestationHypotheque a dal:ServiceAFI ; skos:prefLabel "Attestation d'insertion d'hypothèque"@fr,
+    "Mortgage registration certificate"@en, "شهادة ترسيم رهن"@ar, "Hypothekenbescheinigung"@de,
+    "İpotek belgesi"@tr ;
+    skos:altLabel "hypothèque"@fr, "prêt"@fr, "prêt bancaire"@fr, "crédit"@fr, "banque"@fr, "mortgage"@en,
+    "loan"@en, "bank"@en, "رهن"@ar, "قرض"@ar, "بنك"@ar, "Hypothek"@de, "Kredit"@de, "Bank"@de, "ipotek"@tr,
+    "kredi"@tr, "banka"@tr, "kridi"@aeb-Latn, "credit"@aeb-Latn, "bank"@aeb-Latn, "banka"@aeb-Latn,
+    "sellef"@aeb-Latn, "كريدي"@aeb, "البنك"@aeb, "kridi"@arq-Latn, "قرض"@ayl ;
+    dal:connaissanceId 19 ; dal:outil "search_knowledge" .
+dal:Mainlevee a dal:ServiceAFI ; skos:prefLabel "Attestation de mainlevée"@fr, "Release certificate"@en,
+    "شهادة رفع اليد"@ar, "Löschungsbewilligung"@de, "İpotek kaldırma belgesi"@tr ;
+    skos:altLabel "mainlevée"@fr, "lever l'hypothèque"@fr, "release"@en, "رفع اليد"@ar, "Löschung"@de,
+    "raf3 el yed"@aeb-Latn, "mainlevée"@aeb-Latn ;
+    dal:connaissanceId 23 ; dal:outil "search_knowledge" .
+dal:ActePrecision a dal:ServiceAFI ; skos:prefLabel "Acte de précision ou contrat final"@fr,
+    "Final deed"@en, "عقد تحديد أو عقد نهائي"@ar, "Endgültiger Kaufvertrag"@de, "Kesin sözleşme"@tr ;
+    skos:altLabel "acte de précision"@fr, "contrat final"@fr, "acte définitif"@fr, "titre foncier"@fr,
+    "final contract"@en, "title deed"@en, "عقد نهائي"@ar, "Kaufvertrag"@de, "tapu"@tr, "3a9d nihai"@aeb-Latn,
+    "contrat final"@aeb-Latn ;
+    dal:connaissanceId 20 ; dal:outil "search_knowledge" .
+dal:AutorisationVente a dal:ServiceAFI ; skos:prefLabel "Autorisation de vente (leasing)"@fr,
+    "Sale authorisation (leasing)"@en, "ترخيص في البيع"@ar, "Verkaufsgenehmigung"@de, "Satış izni"@tr ;
+    skos:altLabel "autorisation de vente"@fr, "leasing"@fr, "revendre"@fr, "sell my plot"@en, "leasing"@en,
+    "ترخيص"@ar, "ليزينغ"@ar, "Leasing"@de, "satış izni"@tr, "leasing"@aeb-Latn, "nbi3"@aeb-Latn ;
+    dal:connaissanceId 21 ; dal:outil "search_knowledge" .
+dal:CopieConforme a dal:ServiceAFI ; skos:prefLabel "Copie conforme"@fr, "Certified copy"@en,
+    "نسخة مطابقة للأصل"@ar, "Beglaubigte Kopie"@de, "Onaylı kopya"@tr ;
+    skos:altLabel "copie"@fr, "copie du contrat"@fr, "certified copy"@en, "copy of the contract"@en,
+    "نسخة"@ar, "Kopie"@de, "kopya"@tr, "copie"@aeb-Latn, "nos5a"@aeb-Latn ;
+    dal:connaissanceId 22 ; dal:outil "search_knowledge" .
