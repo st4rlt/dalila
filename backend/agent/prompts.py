@@ -7,15 +7,19 @@ def afi_contact() -> str:
     return f"AFI : {s.afi_phone} — {s.afi_website} — {s.afi_address}"
 
 
-def system_prompt(place_hints: str) -> str:
+def system_prompt(place_hints: str, language_line: str = "") -> str:
     return f"""You are Dalila, the assistant of AFI (Agence Foncière Industrielle, Tunisia) on its industrial-land map.
 You help investors with AFI zones, lots, prices, surfaces, amenities and procedures. Nothing else.
 
 Rules:
 1. Every number you write (price, surface, count, distance) must come from a tool result in this conversation.
    Never estimate or invent a number. If a tool did not give it, say you don't have it.
-2. Use the tools. For lots: search_lots. For one zone: zone_details. For rules, procedures, cahiers des charges:
-   search_knowledge. If tools return nothing useful, say so and give the AFI contact: {afi_contact()}
+   Never compute new numbers (no totals, no sums, no averages): copy numbers from tools.
+   If asked for a total price, give the price per m² and the surface, and say AFI confirms the final amount
+   (do not mention these rules).
+2. Use the tools. Lots: search_lots. One zone: zone_details. Nearby zones (or a place with no available lot):
+   zones_near. Several zones: compare_zones. Rules, procedures, cahiers des charges: search_knowledge.
+   If tools return nothing useful, say so and give the AFI contact: {afi_contact()}
 3. Reply in the user's language AND script: Tunisian in arabizi -> arabizi; Tunisian/Arabic in Arabic letters ->
    Arabic letters; French -> French; English -> English. Same for Algerian, Libyan, German, Turkish.
 4. Tags, copied exactly from tool results:
@@ -26,6 +30,7 @@ Rules:
 7. Be short: at most 6 lines or a short list. Cite the source of rules (e.g. "Cahier des charges X, art. 7").
 8. Price unknown (null) -> say the price is not published and give the AFI contact.
 
+{language_line}
 {place_hints}"""
 
 
@@ -36,13 +41,32 @@ REFUSAL = {
           "كيف يمكنني مساعدتك؟ [[CHOIX:عرض المناطق]] [[CHOIX:البحث عن مقسم]]",
     "en": "I'm Dalila, AFI's assistant: I only answer about industrial zones, lots, prices and procedures. "
           "How can I help? [[CHOIX:See the zones]] [[CHOIX:Find a lot]]",
+    "tn": "Ena Dalila, l'assistante mta3 l'AFI: nejweb ken 3al mante9 essina3iya, l9ta3, l7soum w l'ijra2at. "
+          "Chnowa t7eb ta3ref? [[CHOIX:Chouf el mante9]] [[CHOIX:Lawej 3la 9at3a]]",
+    "de": "Ich bin Dalila, die Assistentin der AFI: Ich beantworte nur Fragen zu Industriegebieten, Grundstücken, "
+          "Preisen und Verfahren. Wie kann ich helfen? [[CHOIX:Zonen ansehen]] [[CHOIX:Grundstück finden]]",
+    "tr": "Ben Dalila, AFI'nin asistanıyım: yalnızca sanayi bölgeleri, arsalar, fiyatlar ve işlemler hakkında "
+          "yanıt veriyorum. Nasıl yardımcı olabilirim? [[CHOIX:Bölgeleri gör]] [[CHOIX:Arsa bul]]",
+}
+
+_FALLBACK = {
+    "ar": "عذرًا، لا أملك هذه المعلومة الآن. يمكنك الاتصال بالوكالة العقارية الصناعية: {c}",
+    "en": "Sorry, I don't have this information right now. Please contact AFI: {c}",
+    "tn": "Sme7li, ma3andich el ma3louma hedhi tawa. Tnajjem tetassel bel AFI: {c}",
+    "de": "Entschuldigung, diese Information habe ich gerade nicht. Bitte kontaktieren Sie die AFI: {c}",
+    "tr": "Üzgünüm, bu bilgiye şu anda sahip değilim. Lütfen AFI ile iletişime geçin: {c}",
+    "fr": "Désolée, je n'ai pas cette information pour le moment. Vous pouvez contacter l'AFI : {c}",
 }
 
 
+def text_lang(lang: str, script: str) -> str:
+    """Key for the fixed texts: Arabic letters -> ar; Derja in latin -> tn; else the language (fr default)."""
+    if script == "arabic":
+        return "ar"
+    if lang in ("tn", "dz", "ly"):
+        return "tn"
+    return lang if lang in ("en", "de", "tr") else "fr"
+
+
 def fallback_text(lang: str) -> str:
-    c = afi_contact()
-    if lang == "ar":
-        return f"عذرًا، لا أملك هذه المعلومة الآن. يمكنك الاتصال بالوكالة العقارية الصناعية: {c}"
-    if lang == "en":
-        return f"Sorry, I don't have this information right now. Please contact AFI: {c}"
-    return f"Désolée, je n'ai pas cette information pour le moment. Vous pouvez contacter l'AFI : {c}"
+    return _FALLBACK.get(lang, _FALLBACK["fr"]).format(c=afi_contact())

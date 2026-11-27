@@ -9,7 +9,7 @@ Demo: Sat 28 Nov 2026, 14:00 (ESPRIT). Feature freeze: Sat 10:00.
 | 3 | Fake /chat (SSE) + fake /zones, /zones/{id}, /zones/{id}/lots | 13:00 | ✅ done |
 | 4 | Real map endpoints + search_lots, zone_details (AGENT owner) | 18:00 | ✅ done |
 | 5 | LangGraph agent (OpenRouter Gemma 4 31B), topic guard, fallback (AGENT) | 20:00 | ✅ done |
-| 6 | Language/script detection, arabizi, number guard, zones_near, compare_zones (AGENT) | 23:00 | ⏳ next |
+| 6 | Language/script detection, arabizi, number guard, zones_near, compare_zones (AGENT) | 23:00 | ✅ done |
 | 7 | Hybrid search (keyword 0.4 / semantic 0.6) over cahier_text + validated answers (SEARCH teammate, in parallel) | 18:00 v1, 20:00 full | stub in `tools/knowledge.py` |
 | 8 | Test runner + questions.csv; if time: ontology, /feedback, /admin/unanswered | Sat <10:00 | |
 
@@ -104,3 +104,13 @@ cd backend
   `success=0` = unanswered) → `log_id`. Contract tests use a fake agent (no LLM cost). 46 tests pass.
   Tried: FR lots Monastir, price Choutrana, arabizi Gabès, Arabic Monastir, EN Sfax (none), documents (fallback),
   12x7 (refused). Cost of all tries: $0.0006. Known: arabizi answers mix in French words (step 6).
+- **Step 6** — `agent/language.py`: keyword detection of fr, en, ar, tn, dz, ly, de, tr + script (latin/arabic);
+  short messages ("ok") keep the last user language; one explicit LANGUAGE line per request in the prompt
+  (arabizi: Latin letters only, Derja words, style example with N placeholders). `arabizi_to_arabic()` adds an
+  Arabic-letter copy of arabizi queries for `search_knowledge`. Number guard (`agent/guards.py`): numbers in the
+  answer (outside tags, links, AFI phone; integers < 10 ignored) must appear in tool results, the user's messages
+  or the history; on mismatch the agent rewrites once, then fallback. New tools `zones_near(place)` (straight-line
+  km, zones with available lots) and `compare_zones(zones)` (price, lots, surfaces, motorway/airport/port).
+  Refusal + fallback texts in fr, en, ar, tn (arabizi), de, tr. 62 tests pass. Tried: arabizi Gabès/Choutrana/
+  Monastir, Algerian arabizi, German, Turkish (Sfax → nearby zones), compare, total price (not computed).
+  Total LLM cost so far: ~$0.004.

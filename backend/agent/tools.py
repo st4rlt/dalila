@@ -9,6 +9,7 @@ from typing import Optional
 from langchain_core.tools import tool
 from sqlalchemy.exc import SQLAlchemyError
 
+from agent.language import arabizi_to_arabic, detect
 from agent.places import find_lot_and_gouv
 from tools import db
 from tools.knowledge import search_knowledge as _search_knowledge
@@ -77,8 +78,41 @@ def zone_details(zone: str) -> str:
 def search_knowledge(question: str, zone: Optional[str] = None) -> str:
     """AFI rules, procedures, acquisition steps, incentives and the zones' cahiers des charges (articles).
     Use for any 'how / what are the conditions / which documents' question. Returns cited passages."""
-    hits = _search_knowledge(question, k=4, zone_id=resolve_zone(zone))
+    query = question
+    lang, script = detect(question)
+    if lang in ("tn", "dz", "ly") and script == "latin":
+        query = f"{question} {arabizi_to_arabic(question)}"  # arabizi: also search in Arabic letters
+    hits = _search_knowledge(query, k=4, zone_id=resolve_zone(zone))
     return _json(hits) if hits else NOT_FOUND
 
 
-TOOLS = (search_lots, zone_details, search_knowledge)
+@tool
+def zones_near(place: str, only_with_available_lots: bool = True) -> str:
+    """AFI map zones closest to a zone or a governorate (straight-line km), with available lots and price.
+    Use when a place has no available lot, or the user asks for zones near a city."""
+    zone_id = resolve_zone(place)
+    gouv_id = None if zone_id is not None else resolve_governorate(place)
+    if zone_id is None and gouv_id is None:
+        return NOT_FOUND + f": unknown place '{place}'"
+    try:
+        result = db.zones_near(zone_id=zone_id, gouv_id=gouv_id, limit=5, only_available=only_with_available_lots)
+    except SQLAlchemyError:
+        return DB_ERROR
+    return _json(result) if result else NOT_FOUND
+
+
+@tool
+def compare_zones(zones: list[str]) -> str:
+    """Compare 2 to 4 AFI zones (names or ids): price per m², available lots, surface range,
+    distance to motorway, airport and port."""
+    ids = [z for z in (resolve_zone(name) for name in zones[:4]) if z is not None]
+    if not ids:
+        return NOT_FOUND + ": unknown zones"
+    try:
+        result = db.compare_zones(ids)
+    except SQLAlchemyError:
+        return DB_ERROR
+    return _json(result) if result else NOT_FOUND
+
+
+TOOLS = (search_lots, zone_details, search_knowledge, zones_near, compare_zones)

@@ -1,4 +1,4 @@
-"""Topic guard (free, keyword-based). Number guard comes in step 6.
+"""Topic guard (free, keyword-based) and number guard.
 
 topic_guard(message) -> "on" | "off" | "unsure"
 - "on": AFI vocabulary or a known place  -> agent
@@ -33,3 +33,50 @@ def topic_guard(message: str) -> str:
     if _OFF_TOPIC.search(text) or _MATH.search(text):
         return "off"
     return "unsure"
+
+
+# ---------- number guard ----------
+# Every number shown to the user must come from a tool result (or the user's own words).
+# Integers below 10 are ignored ("3 options", "étape 2"): too common to check, low risk.
+
+_TAG = re.compile(r"\[\[[^\]]*\]\]")
+_URL = re.compile(r"https?://\S+|www\.\S+")
+_PHONE = re.compile(r"\+?216[\s\d]{8,12}")
+_NUMBER = re.compile(r"(?<![\w.,])\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?(?![\w])|(?<![\w])\d+(?:[.,]\d+)?")
+_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫٬", "0123456789.,")
+
+
+def extract_numbers(text: str) -> list[tuple[str, float]]:
+    """-> [(as written, value)] outside tags, links and phone numbers. '5 016' -> 5016, '70,5' -> 70.5."""
+    text = text.translate(_AR_DIGITS)
+    text = _PHONE.sub(" ", _URL.sub(" ", _TAG.sub(" ", text)))
+    found = []
+    for m in _NUMBER.finditer(text):
+        raw = m.group(0)
+        compact = re.sub(r"[   ]", "", raw).replace(",", ".")
+        try:
+            found.append((raw, float(compact)))
+        except ValueError:
+            continue
+    return found
+
+
+def _values(texts: list[str]) -> set[float]:
+    values: set[float] = set()
+    for t in texts:
+        for _, v in extract_numbers(t):
+            values.add(round(v, 2))
+        # numbers glued in JSON ("5016", "45.0") are also caught by the plain-number pattern above
+    return values
+
+
+def number_guard(answer: str, tool_outputs: list[str], allowed_texts: list[str]) -> list[str]:
+    """-> numbers in `answer` not found in tool outputs or allowed texts (user messages, AFI contact). [] = OK."""
+    allowed = _values(tool_outputs + allowed_texts)
+    bad = []
+    for raw, value in extract_numbers(answer):
+        if value < 10 and value.is_integer():
+            continue
+        if round(value, 2) not in allowed:
+            bad.append(raw.strip())
+    return bad

@@ -312,3 +312,85 @@ def zone_details(zone_id: int) -> Optional[dict]:
         "nearest_services": nearest,
         "documents": z["documents"],
     }
+
+
+# ---------- step 6: zones_near, compare_zones ----------
+
+
+def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    from math import asin, cos, radians, sin, sqrt
+
+    dlat, dlng = radians(lat2 - lat1), radians(lng2 - lng1)
+    a = sin(dlat / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(dlng / 2) ** 2
+    return 2 * 6371 * asin(sqrt(a))
+
+
+def _origin(zone_id: Optional[int], gouv_id: Optional[int]) -> Optional[tuple[float, float]]:
+    """Coordinates of a zone, or the centre of a governorate's zones."""
+    if zone_id is not None:
+        rows = _rows("SELECT zone_lat, zone_long FROM zones WHERE code_zone = :z", z=zone_id)
+    elif gouv_id is not None:
+        rows = _rows("SELECT zone_lat, zone_long FROM zones WHERE gouv_id = :g", g=gouv_id)
+    else:
+        return None
+    points = [(_float(r["zone_lat"]), _float(r["zone_long"])) for r in rows]
+    points = [(a, b) for a, b in points if a is not None and b is not None]
+    if not points:
+        return None
+    return sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points)
+
+
+def _available_by_zone() -> dict[int, dict]:
+    rows = _rows(f"""SELECT z.code_zone, COUNT(*) AS n, MIN(l.LOT_SUP_LOTIS) AS min_s, MAX(l.LOT_SUP_LOTIS) AS max_s
+                     FROM lots l JOIN zones z ON l.ZONE_ID = CAST(z.code_zone AS CHAR)
+                     WHERE z.zone_show = 1 AND {AVAILABLE_SQL} GROUP BY z.code_zone""")
+    return {r["code_zone"]: r for r in rows}
+
+
+def zones_near(zone_id: Optional[int] = None, gouv_id: Optional[int] = None, limit: int = 5,
+               only_available: bool = True) -> Optional[list[dict]]:
+    """Map zones closest to a zone or a governorate (straight-line km). None if the origin is unknown."""
+    origin = _origin(zone_id, gouv_id)
+    if origin is None:
+        return None
+    available = _available_by_zone()
+    result = []
+    for z in list_zones():
+        if z["id"] == zone_id:
+            continue
+        n = int(available.get(z["id"], {}).get("n", 0))
+        if only_available and n == 0:
+            continue
+        result.append({
+            "zone_id": z["id"], "zone": z["name_fr"], "governorate": z["governorate"],
+            "distance_km": round(_haversine_km(origin[0], origin[1], z["lat"], z["lng"])),
+            "available_lots": n, "price_m2": z["price_m2"],
+        })
+    result.sort(key=lambda r: r["distance_km"])
+    return result[:max(1, min(limit, 10))]
+
+
+_KEY_AMENITIES = {1: "airport", 2: "port", 4: "motorway"}
+
+
+def compare_zones(zone_ids: list[int]) -> list[dict]:
+    """Side-by-side facts for up to 4 zones (unknown ids are skipped)."""
+    available = _available_by_zone()
+    out = []
+    for zid in zone_ids[:4]:
+        z = get_zone(zid)
+        if z is None:
+            continue
+        a = available.get(zid, {})
+        access = {}
+        for am in _rows("""SELECT com_id, zc_libelle_francais, zc_distance FROM zone_commodites
+                           WHERE code_zone = :z AND com_id IN (1, 2, 4)""", z=zid):
+            access[_KEY_AMENITIES[am["com_id"]]] = {
+                "name": (am["zc_libelle_francais"] or "").strip() or None, "distance_km": _float(am["zc_distance"])}
+        out.append({
+            "zone_id": z["id"], "zone": z["name_fr"], "governorate": z["governorate"],
+            "price_m2": z["price_m2"], "available_lots": int(a.get("n", 0)), "total_lots": z["lots"]["total"],
+            "available_surface_min_m2": _surface(a.get("min_s")), "available_surface_max_m2": _surface(a.get("max_s")),
+            "surface_total_m2": z["surface_total_m2"], "access": access,
+        })
+    return out

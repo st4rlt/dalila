@@ -64,3 +64,19 @@ def test_zone_details_compact() -> None:
 def test_local_cahier_pdf_link() -> None:
     docs = db.get_zone(932119)["documents"]
     assert any(d["url"].endswith(".pdf") and "/files/cahier_charges/" in d["url"] for d in docs)
+
+
+@needs_db
+def test_zones_near_sfax_suggests_zones_with_lots() -> None:
+    near = db.zones_near(gouv_id=20, limit=3)
+    assert near and all(z["available_lots"] > 0 for z in near)
+    assert near == sorted(near, key=lambda z: z["distance_km"])
+    assert db.zones_near(zone_id=1) is None
+
+
+@needs_db
+def test_compare_zones() -> None:
+    rows = db.compare_zones([932119, 88888, 999])
+    assert [r["zone_id"] for r in rows] == [932119, 88888]
+    assert rows[0]["price_m2"] == 70 and rows[0]["available_lots"] == 54
+    assert rows[0]["access"]["motorway"]["name"] == "A1"

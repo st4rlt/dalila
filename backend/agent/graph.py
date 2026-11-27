@@ -1,7 +1,8 @@
-"""LangGraph agent: topic_guard -> agent <-> tools -> END (respond / fallback done in run_chat).
+"""LangGraph agent: topic_guard -> agent <-> tools -> number_guard -> END | (retry agent once) -> fallback.
 
-Step 6 adds: detect_language node (full), number_guard before respond.
+Language/script are detected before the graph (agent/language.py) and given to the agent as one prompt line.
 """
+import json
 import logging
 from typing import Annotated, Optional, TypedDict
 
@@ -10,11 +11,11 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
 
-from agent.guards import topic_guard
-from agent.language import detect
+from agent.guards import number_guard, topic_guard
+from agent.language import detect, reply_instruction
 from agent.llm import get_llm
 from agent.places import find_lot_and_gouv
-from agent.prompts import REFUSAL, afi_contact, fallback_text, system_prompt
+from agent.prompts import REFUSAL, afi_contact, fallback_text, system_prompt, text_lang
 from agent.tools import DB_ERROR, NOT_FOUND, TOOLS
 from app.config import get_settings
 from app.schemas import Source
@@ -27,8 +28,12 @@ MAX_TOOL_ROUNDS = 4
 class State(TypedDict):
     messages: Annotated[list[BaseMessage], add_messages]
     hints: str
+    language_line: str
+    allowed_texts: list[str]  # user messages + AFI contact: numbers the answer may repeat
     topic: str
     rounds: int
+    retried: bool
+    number_fail: bool
 
 
 # ---------- nodes ----------
@@ -41,8 +46,24 @@ def guard_node(state: State) -> dict:
 
 def agent_node(state: State) -> dict:
     llm = get_llm(with_tools=True)
-    reply = llm.invoke([SystemMessage(system_prompt(state["hints"]))] + state["messages"])
+    system = SystemMessage(system_prompt(state["hints"], state.get("language_line", "")))
+    reply = llm.invoke([system] + state["messages"])
     return {"messages": [reply], "rounds": state.get("rounds", 0) + 1}
+
+
+def number_guard_node(state: State) -> dict:
+    answer = _text(state["messages"][-1].content)
+    outputs = [m.content for m in state["messages"] if isinstance(m, ToolMessage)]
+    bad = number_guard(answer, outputs, state.get("allowed_texts", []))
+    if not bad:
+        return {"number_fail": False}
+    log.warning("number guard: %s not in tool results (retried=%s)", bad, state.get("retried"))
+    if state.get("retried"):
+        return {"number_fail": True}
+    note = (f"CHECK FAILED: these numbers are not in any tool result: {', '.join(bad)}. "
+            "Rewrite your answer using only numbers copied from tool results (call a tool if needed). "
+            "Do not compute totals. Same language as before.")
+    return {"messages": [HumanMessage(content=note)], "retried": True, "number_fail": False}
 
 
 def after_guard(state: State) -> str:
@@ -53,7 +74,11 @@ def after_agent(state: State) -> str:
     last = state["messages"][-1]
     if isinstance(last, AIMessage) and last.tool_calls and state.get("rounds", 0) <= MAX_TOOL_ROUNDS:
         return "tools"
-    return END
+    return "number_guard"
+
+
+def after_number_guard(state: State) -> str:
+    return "agent" if isinstance(state["messages"][-1], HumanMessage) else END
 
 
 def build_graph():
@@ -61,10 +86,12 @@ def build_graph():
     g.add_node("topic_guard", guard_node)
     g.add_node("agent", agent_node)
     g.add_node("tools", ToolNode(list(TOOLS)))
+    g.add_node("number_guard", number_guard_node)
     g.add_edge(START, "topic_guard")
     g.add_conditional_edges("topic_guard", after_guard, ["agent", END])
-    g.add_conditional_edges("agent", after_agent, ["tools", END])
+    g.add_conditional_edges("agent", after_agent, ["tools", "number_guard"])
     g.add_edge("tools", "agent")
+    g.add_conditional_edges("number_guard", after_number_guard, ["agent", END])
     return g.compile()
 
 
@@ -112,19 +139,22 @@ def clean_tags(answer: str, tool_outputs: list[str]) -> str:
 
 
 def sources_from(tool_msgs: list[ToolMessage]) -> list[Source]:
-    import json
-
     sources: list[Source] = []
-    if any(m.name in ("search_lots", "zone_details") and not m.content.startswith((NOT_FOUND, DB_ERROR))
-           for m in tool_msgs):
+    db_tools = ("search_lots", "zone_details", "zones_near", "compare_zones")
+    if any(m.name in db_tools and not m.content.startswith((NOT_FOUND, DB_ERROR)) for m in tool_msgs):
         sources.append(Source(title="Base de données AFI", ref="zones et lots"))
+    seen = set()
     for m in tool_msgs:
         if m.name == "search_knowledge" and m.content.startswith("["):
             try:
-                for hit in json.loads(m.content):
-                    sources.append(Source(title=hit.get("title") or "AFI", ref=hit.get("ref"), url=hit.get("url")))
+                hits = json.loads(m.content)
             except ValueError:
-                pass
+                continue
+            for hit in hits:
+                key = (hit.get("title"), hit.get("ref"))
+                if key not in seen:
+                    seen.add(key)
+                    sources.append(Source(title=hit.get("title") or "AFI", ref=hit.get("ref"), url=hit.get("url")))
     return sources
 
 
@@ -133,27 +163,32 @@ def sources_from(tool_msgs: list[ToolMessage]) -> list[Source]:
 
 async def run_chat(message: str, history: list[dict], lang: Optional[str] = None) -> dict:
     """-> {message, lang, script, tags, sources, success}. Never raises."""
-    detected_lang, script = detect(message)
+    detected_lang, script = detect(message, history)
     lang = lang or detected_lang
-    text_lang = "ar" if script == "arabic" else ("en" if lang == "en" else "fr")
+    fixed = text_lang(lang, script)
+    allowed = [message, afi_contact()] + [h["content"] for h in history]
 
     try:
         state = await GRAPH.ainvoke(
-            {"messages": to_messages(history, message), "hints": place_hints(message), "rounds": 0},
-            config={"recursion_limit": 2 * MAX_TOOL_ROUNDS + 4},
+            {"messages": to_messages(history, message), "hints": place_hints(message),
+             "language_line": reply_instruction(lang, script), "allowed_texts": allowed,
+             "rounds": 0, "retried": False, "number_fail": False},
+            config={"recursion_limit": 2 * MAX_TOOL_ROUNDS + 8},
         )
     except Exception:  # LLM down, 429 on both models, no credit, DB down...
         log.exception("agent failed")
-        return _result(fallback_text(text_lang), lang, script, [], success=False)
+        return _result(fallback_text(fixed), lang, script, [], success=False)
 
     if state.get("topic") == "off":
-        return _result(REFUSAL[text_lang], lang, script, [], success=True)
+        return _result(REFUSAL[fixed], lang, script, [], success=True)
+    if state.get("number_fail"):
+        return _result(fallback_text(fixed), lang, script, [], success=False)
 
     tool_msgs = [m for m in state["messages"] if isinstance(m, ToolMessage)]
     outputs = [m.content for m in tool_msgs]
     answer = _text(state["messages"][-1].content) if isinstance(state["messages"][-1], AIMessage) else ""
     if not answer:
-        return _result(fallback_text(text_lang), lang, script, [], success=False)
+        return _result(fallback_text(fixed), lang, script, [], success=False)
 
     found_nothing = bool(tool_msgs) and all(o.startswith((NOT_FOUND, DB_ERROR)) for o in outputs)
     if found_nothing and get_settings().afi_phone not in answer:
