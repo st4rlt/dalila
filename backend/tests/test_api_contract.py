@@ -50,6 +50,7 @@ def test_zone_detail_and_lots() -> None:
     lots = client.get(f"/zones/{zid}/lots").json()
     assert set(lots[0]) == {"id", "num", "surface", "status", "coordinates"}
     assert lots[0]["status"] in {"available", "auction", "unavailable"}
+    assert lots[0]["coordinates"]["type"] == "Polygon"
     assert client.get("/zones/1/lots").status_code == 404
 
 

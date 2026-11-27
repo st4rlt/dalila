@@ -91,10 +91,15 @@ class ZoneDetail(ZoneOut):
 LotStatus = Literal["available", "auction", "unavailable"]
 
 
+class LotGeometry(BaseModel):
+    """GeoJSON geometry. Polygon: [[[lng, lat], ...]]; MultiPolygon: [[[[lng, lat], ...]]]."""
+    type: Literal["Polygon", "MultiPolygon"]
+    coordinates: list
+
+
 class LotOut(BaseModel):
     id: int
     num: str
     surface: Optional[int] = None  # m²
     status: LotStatus
-    # GeoJSON Polygon coordinates: [[[lng, lat], ...]] (outer ring). None = no shape.
-    coordinates: Optional[list[list[list[float]]]] = None
+    coordinates: Optional[LotGeometry] = None  # None = no shape

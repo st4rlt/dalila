@@ -37,11 +37,31 @@ Demo: Sat 28 Nov 2026, 14:00 (ESPRIT). Feature freeze: Sat 10:00.
 - **zone_services** (1628): `code_zone`, `categorie` (bank, clinique, college, ecole, faculte, hospital, hotel, lycee,
   parking, poste, restaurant — 148 zones each), `nom`, `lat`, `lng`, `distance_km`.
 
+## Lot status rule (decided 27 Nov)
+- `available`: `LOT_ETAT = 1` AND `LOT_NATURE = 1` AND no `LOT_PROMOTEUR` AND no `LOT_CONTRAT_DATE`
+- `auction`: not in the DB (last known auctions ended Oct 2026). Kept in the contract; Dalila sends people to AFI.
+- `unavailable`: everything else.
+
+## API for the frontend (details: http://localhost:8000/docs)
+- `POST /chat` body `{message (≤500), history: [{role: "user"|"assistant", content}] (≤20), lang?}`.
+  SSE events: `token` → `{"text": "..."}` (append), then one `final` →
+  `{message, lang, script: "latin"|"arabic", tags, sources, log_id}`.
+  - `tags`: `[{type: ZONE|LOT|CHOIX|PDF, raw, id, label, url}]`; `raw` is the exact text in `message` to replace.
+  - `sources`: `[{title, ref, url}]`.
+  - Bad input → 422 `{"error", "fields"}`. Server error → 500 `{"error"}` (never a stack trace).
+- `GET /zones` → `[{id, name_fr, name_ar, governorate, lat, lng, price_m2}]` (`price_m2` null = unknown).
+- `GET /zones/{id}` → zone fields + `surface_total_m2, surface_amenagee_m2,
+  lots: {total, available, auction, unavailable}, amenities: [{label_fr, label_ar, distance, unit, value}],
+  services: [{category, name, distance_km}], documents: [{title, url}]`. Unknown zone → 404.
+- `GET /zones/{id}/lots` → `[{id, num, surface, status: available|auction|unavailable, coordinates}]`.
+  `coordinates` = GeoJSON geometry `{type: "Polygon", coordinates: [[[lng, lat], ...]]}` (or MultiPolygon),
+  null if the lot has no shape. Matches `LotGeometry` in `frontend/lib/types.ts`.
+
 ## Run
 ```
 cd backend
-.venv\Scripts\activate
-uvicorn app.main:app --reload --port 8000
+.\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+.\.venv\Scripts\python -m pytest -q
 ```
 
 ## Log

@@ -4,7 +4,7 @@ Step 3: FAKE data (real ids, names and coordinates from afi.sql, invented lots).
 """
 from fastapi import APIRouter, HTTPException
 
-from app.schemas import Amenity, Document, LotCounts, LotOut, Service, ZoneDetail, ZoneOut
+from app.schemas import Amenity, Document, LotCounts, LotGeometry, LotOut, Service, ZoneDetail, ZoneOut
 
 router = APIRouter()
 
@@ -18,9 +18,9 @@ _FAKE_ZONES = [
 ]
 
 
-def _square(lng: float, lat: float, d: float = 0.0008) -> list[list[list[float]]]:
+def _square(lng: float, lat: float, d: float = 0.0008) -> LotGeometry:
     ring = [[lng, lat], [lng + d, lat], [lng + d, lat + d], [lng, lat + d], [lng, lat]]
-    return [ring]
+    return LotGeometry(type="Polygon", coordinates=[ring])
 
 
 def _fake_lots(zone: ZoneOut) -> list[LotOut]:
