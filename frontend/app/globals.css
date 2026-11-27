@@ -1,26 +1,81 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  Dalila design tokens.
+  Colors come from the AFI "Charte Graphique" (assets/Charte Graphique AFI.pdf).
+  Font: Arial, as the charte requires. It is a system font, so nothing is
+  downloaded at build or run time (the demo works offline).
+*/
+@theme {
+  /* Brand (AFI logo blues) */
+  --color-brand-50: #eef4f9;
+  --color-brand-100: #d4dfe4; /* charte accompagnement */
+  --color-brand-200: #bad4db; /* charte accompagnement */
+  --color-brand-500: #2c89aa; /* charte teal */
+  --color-brand-600: #0a6fa9; /* charte blue */
+  --color-brand-700: #17598b; /* charte dark blue — primary */
+  --color-brand-800: #124a74;
+  --color-brand-900: #0e3a5c;
+
+  /* Accents from the logo (use sparingly) */
+  --color-accent: #e94e1b; /* orange */
+  --color-accent-soft: #fdeee8;
+  --color-sky: #04b4e3;
+  --color-sun: #ffed00;
+
+  /* Status */
+  --color-success: #008d36;
+  --color-success-soft: #e3ecd6;
+  --color-warning: #ce651b;
+  --color-warning-soft: #fbeee3;
+  --color-danger: #c0392b;
+  --color-danger-soft: #fbe9e7;
+
+  /* Neutrals */
+  --color-canvas: #f4f6f9; /* app background */
+  --color-surface: #ffffff; /* cards, panels */
+  --color-subtle: #e6e8f0; /* charte accompagnement */
+  --color-line: #d9e0e7; /* borders */
+  --color-ink: #1b2733; /* main text */
+  --color-ink-muted: #5b6b7a; /* secondary text */
+  --color-ink-faint: #8a97a3;
+
+  --font-sans: Arial, "Helvetica Neue", Helvetica, "Segoe UI", Tahoma, sans-serif;
+  --font-arabic: "Segoe UI", Tahoma, Arial, sans-serif;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --shadow-panel: 0 1px 2px rgb(16 42 67 / 0.06), 0 1px 3px rgb(16 42 67 / 0.08);
+  --shadow-pop: 0 4px 16px rgb(16 42 67 / 0.12);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  height: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+/* Arabic text uses a font with good Arabic glyphs */
+:lang(ar),
+[dir="rtl"] {
+  font-family: var(--font-arabic);
+}
+
+/* Visible keyboard focus everywhere */
+:focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 2px;
+}
+
+@keyframes dalila-pulse {
+  0%, 80%, 100% { opacity: 0.25; }
+  40% { opacity: 1; }
 }
