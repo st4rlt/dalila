@@ -1,4 +1,4 @@
-"""FastAPI app: POST /chat (SSE) + map routes + local cahier PDFs."""
+"""FastAPI app: POST /chat (SSE) + map routes + feedback/admin + local cahier PDFs."""
 import asyncio
 import json
 import logging
@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from sse_starlette.sse import EventSourceResponse
 
 from agent.graph import run_chat
+from app.admin_routes import router as admin_router
 from app.chatlog import log_chat
 from app.config import get_settings
 from app.map_routes import router as map_router
@@ -30,6 +31,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(map_router)
+app.include_router(admin_router)
 if CAHIER_DIR.is_dir():  # scanned PDFs are local only (not in Git)
     app.mount("/files/cahier_charges", StaticFiles(directory=CAHIER_DIR), name="cahier_charges")
 

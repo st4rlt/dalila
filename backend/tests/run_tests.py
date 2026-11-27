@@ -1,1 +1,105 @@
-"""Runs tests/questions.csv against /chat and prints a score per language (step 8)."""
+"""Runs tests/questions.csv through the agent and prints a score per language.
+
+Calls run_chat() in-process (no server, nothing written to chatbot_logs). Uses OpenRouter = costs a little.
+  .\\.venv\\Scripts\\python -X utf8 -m tests.run_tests              all questions
+  .\\.venv\\Scripts\\python -X utf8 -m tests.run_tests --lang fr,tn  some languages
+  .\\.venv\\Scripts\\python -X utf8 -m tests.run_tests --dry         language detection only (free)
+
+A question passes when the script is right AND
+  - expect=answer: success and one of the keywords ("a|b") is in the answer or its tags
+  - expect=refusal: the answer is Dalila's off-topic refusal (or an answer with no zone, lot or source)
+Writes tests/last_scores.json (shown by GET /admin/scores).
+"""
+import argparse
+import asyncio
+import csv
+import json
+import time
+from datetime import datetime
+from pathlib import Path
+
+from agent.language import detect
+from agent.prompts import REFUSAL
+
+HERE = Path(__file__).resolve().parent
+QUESTIONS = HERE / "questions.csv"
+SCORES = HERE / "last_scores.json"
+
+
+def load(langs: set[str] | None) -> list[dict]:
+    with QUESTIONS.open(encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    return [r for r in rows if not langs or r["lang"] in langs]
+
+
+def content_ok(row: dict, result: dict) -> bool:
+    text = result["message"]
+    if row["expect"] == "refusal":
+        if text in REFUSAL.values():
+            return True
+        return not result["sources"] and not any(t["type"] in ("ZONE", "LOT") for t in result["tags"])
+    keywords = [k.strip().lower() for k in row["keywords"].split("|") if k.strip()]
+    return result["success"] and any(k in text.lower() for k in keywords)
+
+
+async def run_one(row: dict, dry: bool) -> dict:
+    lang, script = detect(row["question"], [])
+    out = {"id": row["id"], "lang": row["lang"], "detected_lang": lang, "lang_ok": lang == row["lang"],
+           "script_ok": script == row["script"]}
+    if dry:
+        out["passed"] = out["script_ok"]
+        return out
+    from agent.graph import run_chat  # imported late so --dry needs no LLM / DB
+
+    t0 = time.time()
+    result = await run_chat(row["question"], [])
+    out.update(seconds=round(time.time() - t0, 1), answer=result["message"],
+               script_ok=result["script"] == row["script"], content_ok=content_ok(row, result))
+    out["passed"] = out["script_ok"] and out["content_ok"]
+    return out
+
+
+def summary(results: list[dict]) -> dict:
+    per: dict[str, dict] = {}
+    for r in results:
+        s = per.setdefault(r["lang"], {"n": 0, "passed": 0, "lang_ok": 0, "script_ok": 0})
+        s["n"] += 1
+        s["passed"] += r["passed"]
+        s["lang_ok"] += r["lang_ok"]
+        s["script_ok"] += r["script_ok"]
+    total = {"n": len(results), "passed": sum(r["passed"] for r in results)}
+    return {"per_lang": per, "total": total}
+
+
+def print_table(sm: dict, results: list[dict]) -> None:
+    for r in results:
+        if not r["passed"]:
+            print(f"  FAIL {r['id']} (detected {r['detected_lang']}): {r.get('answer', '')[:150]!r}")
+    print(f"\n{'lang':<5} {'score':>7} {'lang ok':>8} {'script':>7}")
+    for lang, s in sm["per_lang"].items():
+        print(f"{lang:<5} {s['passed']:>3}/{s['n']:<3} {s['lang_ok']:>4}/{s['n']:<3} {s['script_ok']:>3}/{s['n']}")
+    t = sm["total"]
+    print(f"TOTAL {t['passed']}/{t['n']} = {100 * t['passed'] / max(1, t['n']):.0f} %")
+
+
+async def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--lang", help="comma-separated languages, e.g. fr,tn")
+    ap.add_argument("--dry", action="store_true", help="language detection only, no LLM call")
+    args = ap.parse_args()
+    rows = load(set(args.lang.split(",")) if args.lang else None)
+    results = []
+    for row in rows:  # one at a time: kind to the rate limit and the budget
+        r = await run_one(row, args.dry)
+        print(f"{'ok  ' if r['passed'] else 'FAIL'} {r['id']} {r.get('seconds', '')}")
+        results.append(r)
+    sm = summary(results)
+    print_table(sm, results)
+    if not args.dry:
+        SCORES.write_text(json.dumps({"date": datetime.now().isoformat(timespec="seconds"), **sm,
+                                      "failed": [r["id"] for r in results if not r["passed"]]},
+                                     ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

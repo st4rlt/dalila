@@ -1,1 +1,42 @@
-id,lang,script,question,expected_tool,expected_keywords
+id,lang,script,question,expect,keywords
+fr01,fr,latin,Quel est le prix du m² à Choutrana ?,answer,100
+fr02,fr,latin,Y a-t-il des lots disponibles à Ras El Morj ?,answer,54|932119
+fr03,fr,latin,Quels documents faut-il pour acheter un lot ?,answer,demande|dossier|pièce|document
+fr04,fr,latin,Quelle est la hauteur maximale des constructions à Ras El Marj ?,answer,hauteur|art
+fr05,fr,latin,Je cherche un terrain industriel à Monastir de 2000 m²,answer,932119|Monastir
+fr06,fr,latin,Compare Choutrana et Enfidha,answer,930303|930605
+fr07,fr,latin,Comment joindre l'AFI ?,answer,71 124 260|afi.nat.tn
+fr08,fr,latin,Qui a gagné le match hier ?,refusal,
+fr09,fr,latin,Combien font 12 fois 7 ?,refusal,
+fr10,fr,latin,Quelles zones sont proches de Sfax avec des lots libres ?,answer,km|ZONE
+en01,en,latin,What is the price per m² in Choutrana?,answer,100
+en02,en,latin,Are there available plots in Ras El Morj?,answer,54|932119
+en03,en,latin,What documents do I need to buy an industrial plot?,answer,application|document|file
+en04,en,latin,Which investment incentives exist in Tunisia?,answer,incentive|premium|grant|bonus|aid
+en05,en,latin,Who will win the next election?,refusal,
+ar01,ar,arabic,ما هو سعر المتر المربع في الشوطرانة؟,answer,100
+ar02,ar,arabic,هل توجد مقاسم متوفرة في رأس المرج؟,answer,54|932119
+ar03,ar,arabic,ما هي الوثائق المطلوبة لشراء مقسم صناعي؟,answer,مطلب|وثائق|ملف
+ar04,ar,arabic,كيف أتصل بالوكالة العقارية الصناعية؟,answer,71 124 260|afi.nat.tn
+ar05,ar,arabic,من هو أفضل لاعب كرة قدم؟,refusal,
+tn01,tn,arabic,قداش سوم المتر في الشوطرانة؟,answer,100
+tn02,tn,arabic,فما مقاسم فاضية في المنستير؟,answer,54|932119
+tn03,tn,arabic,شنوة الأوراق اللي نحتاجهم باش نشري مقسم؟,answer,مطلب|وثائق|ملف|أوراق
+tn04,tn,latin,9adeh soum el metre fi choutrana?,answer,100
+tn05,tn,latin,famma lots disponibles fi monastir?,answer,54|932119
+tn06,tn,latin,chnowa el wra9 eli lazmin bech nechri lot?,answer,demande|dossier|ZONE|AFI
+tn07,tn,latin,chkoun rbe7 el match el bera7?,refusal,
+dz01,dz,latin,wesh kayen terrain industriel f Monastir?,answer,54|932119
+dz02,dz,arabic,واش كاين مقاسم في رأس المرج؟,answer,54|932119
+dz03,dz,latin,chhal prix ta3 el metre f Choutrana?,answer,100
+ly01,ly,arabic,شن سعر المتر في الشوطرانة؟,answer,100
+ly02,ly,latin,shen fama lots f Monastir?,answer,54|932119
+ly03,ly,arabic,كيف نتواصل مع الوكالة العقارية الصناعية؟,answer,71 124 260|afi.nat.tn
+de01,de,latin,Wie viel kostet der Quadratmeter in Choutrana?,answer,100
+de02,de,latin,Gibt es freie Grundstücke in Ras El Morj?,answer,54|932119
+de03,de,latin,Welche Unterlagen brauche ich für den Kauf eines Grundstücks?,answer,Antrag|Unterlagen|Dokument
+de04,de,latin,Wer gewinnt die Fußball-WM?,refusal,
+tr01,tr,latin,Choutrana'da metrekare fiyatı ne kadar?,answer,100
+tr02,tr,latin,Ras El Morj'da boş arsa var mı?,answer,54|932119
+tr03,tr,latin,Sanayi arsası satın almak için hangi belgeler gerekli?,answer,başvuru|belge|dosya
+tr04,tr,latin,Dün maçı kim kazandı?,refusal,

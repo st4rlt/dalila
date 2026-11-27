@@ -11,7 +11,8 @@ Demo: Sat 28 Nov 2026, 14:00 (ESPRIT). Feature freeze: Sat 10:00.
 | 5 | LangGraph agent (OpenRouter Gemma 4 31B), topic guard, fallback (AGENT) | 20:00 | ✅ done |
 | 6 | Language/script detection, arabizi, number guard, zones_near, compare_zones (AGENT) | 23:00 | ✅ done |
 | 7 | Hybrid search (keyword 0.4 / semantic 0.6) over cahier_text + validated answers (SEARCH teammate + AGENT) | 18:00 v1, 20:00 full | ✅ done |
-| 8 | Test runner + questions.csv; if time: ontology, /feedback, /admin/unanswered | Sat <10:00 | |
+| 8a | Test runner + questions.csv, /feedback, /admin/unanswered, /admin/scores | Sat <10:00 | done |
+| 8b | (optional) ontology dalila.ttl + find_concept | Sat <12:00 | |
 
 Team split, interface and sync points: see [TEAM.md](TEAM.md). BERT fine-tuning: dropped (27 Nov).
 
@@ -61,12 +62,20 @@ Team split, interface and sync points: see [TEAM.md](TEAM.md). BERT fine-tuning:
 - `GET /zones/{id}/lots` → `[{id, num, surface, status: available|auction|unavailable, coordinates}]`.
   `coordinates` = GeoJSON geometry `{type: "Polygon", coordinates: [[[lng, lat], ...]]}` (or MultiPolygon),
   null if the lot has no shape. Matches `LotGeometry` in `frontend/lib/types.ts`.
+- `POST /feedback {log_id, useful: bool, comment?}` → `{"ok": true}` (stored in chatbot_logs.avis 1/0).
+  Unknown log_id → 404. Use the `log_id` from the `final` event.
+- `GET /admin/unanswered?limit=50` → `[{id, question, answer, lang, reason: no_answer|not_useful, comment,
+  created_at}]` (Dalila 2 logs only, not yet handled).
+- `GET /admin/scores` → `{tests: last run_tests.py result | null, live: {lang: {total, answered, useful,
+  not_useful}}}`. If `ADMIN_TOKEN` is set in .env, `/admin/*` needs the header `X-Admin-Token`.
 
 ## Run
 ```
 cd backend
 .\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
 .\.venv\Scripts\python -m pytest -q
+.\.venv\Scripts\python -X utf8 -m tests.run_tests --dry      # language detection only, free
+.\.venv\Scripts\python -X utf8 -m tests.run_tests            # 41 questions, 8 languages (uses OpenRouter)
 ```
 
 ## Log
@@ -125,3 +134,9 @@ cd backend
   Full index: teammate set top-1 9/12, recall@3 10/12. Tried: Ras El Marj height (art. 10 p. 36 + PDF),
   Kasserine height in arabizi, documents in arabizi, incentives in Arabic, mainlevée in English.
   Known: OCR gaps (e.g. Korba setbacks not found → honest AFI contact). 69 tests pass. LLM cost so far ~$0.01.
+- **Step 8a** — `app/admin_routes.py`: POST /feedback, GET /admin/unanswered, GET /admin/scores (optional
+  ADMIN_TOKEN). `tests/questions.csv`: 41 questions in fr, en, ar, tn (Arabic + arabizi), dz, ly, de, tr, with
+  expected keywords from the DB (Choutrana 100 DT/m², Ras El Morj 54 lots) and 7 off-topic ones.
+  `tests/run_tests.py` scores per language, writes `tests/last_scores.json`; `--dry` = detection only: language
+  39/41, script 41/41. 75 tests pass. Full LLM run waits for the OpenRouter credit.
+  Data note: BIR EL KASSAA has prixunitaire = 2022 in the DB (looks like a year, not a price) — ask AFI.

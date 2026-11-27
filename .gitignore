@@ -10,3 +10,4 @@ chroma_db/
 *.log
 search_index/
 *.db
+backend/tests/last_scores.json
