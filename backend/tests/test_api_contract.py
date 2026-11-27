@@ -1,13 +1,29 @@
 """Contract tests: shapes the frontend depends on (CLAUDE.md)."""
 import json
 
+import pytest
+
 from fastapi.testclient import TestClient
 
+import app.main as main_module
 from app.main import app
 from tests.conftest import needs_db
 from app.tags import parse_tags
 
 client = TestClient(app)
+
+_FAKE_ANSWER = ("Bonjour [[ZONE:930303:CHOUTRANA]] à 100 DT/m². [[CHOIX:Voir les lots]] "
+                "[[PDF:https://www.afi.nat.tn/a.pdf:Cahier des charges]]")
+
+
+@pytest.fixture(autouse=True)
+def fake_agent(monkeypatch):
+    """No LLM call (no cost) in contract tests."""
+    async def run_chat(message, history, lang=None):
+        return {"message": _FAKE_ANSWER, "lang": lang or "fr", "script": "latin",
+                "tags": parse_tags(_FAKE_ANSWER), "sources": [], "success": True}
+    monkeypatch.setattr(main_module, "run_chat", run_chat)
+    monkeypatch.setattr(main_module, "log_chat", lambda *a, **k: 1)
 
 
 def _sse_events(text: str) -> list[tuple[str, dict]]:

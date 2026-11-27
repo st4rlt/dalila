@@ -8,8 +8,8 @@ Demo: Sat 28 Nov 2026, 14:00 (ESPRIT). Feature freeze: Sat 10:00.
 | 2 | docker-compose (MariaDB 10.11 + afi.sql), real schema | | ✅ done |
 | 3 | Fake /chat (SSE) + fake /zones, /zones/{id}, /zones/{id}/lots | 13:00 | ✅ done |
 | 4 | Real map endpoints + search_lots, zone_details (AGENT owner) | 18:00 | ✅ done |
-| 5 | LangGraph agent (OpenRouter Gemma 4 31B), topic guard, fallback (AGENT) | 20:00 | ⏳ next |
-| 6 | Language/script detection, arabizi, number guard, zones_near, compare_zones (AGENT) | 23:00 | |
+| 5 | LangGraph agent (OpenRouter Gemma 4 31B), topic guard, fallback (AGENT) | 20:00 | ✅ done |
+| 6 | Language/script detection, arabizi, number guard, zones_near, compare_zones (AGENT) | 23:00 | ⏳ next |
 | 7 | Hybrid search (keyword 0.4 / semantic 0.6) over cahier_text + validated answers (SEARCH teammate, in parallel) | 18:00 v1, 20:00 full | stub in `tools/knowledge.py` |
 | 8 | Test runner + questions.csv; if time: ontology, /feedback, /admin/unanswered | Sat <10:00 | |
 
@@ -93,3 +93,14 @@ cd backend
   max_surface, limit)` → `{total_available, zones, lots}` and `zone_details(zone_id)` (compact). Counts match the
   old Dalila (Choutrana 145 lots / 0 available, Ras El Morj 54). Only map zones are searched: e.g. Sfax has 0
   available lots on the map (its 36 are in hidden zones). 28 tests pass.
+- **Step 5** — LangGraph agent (`agent/graph.py`): `topic_guard` (keywords + place finder, no LLM call;
+  off-topic → fixed refusal) → `agent` ⇄ `tools` (max 4 rounds) → answer. Tools for the LLM (`agent/tools.py`):
+  `search_lots(governorate, zone, min/max_surface_m2)`, `zone_details(zone)`, `search_knowledge(question, zone)`
+  (stub until SEARCH pushes); names resolved to ids by the place finder. Place hints injected in the prompt.
+  LLM (`agent/llm.py`): free model, falls back to `LLM_FALLBACK_MODEL` (paid) on 429. Fallback text with AFI
+  contact on any error or when all tools return NOT_FOUND. ZONE/LOT tags with ids not in tool results are
+  replaced by their label. `/chat` runs the agent, then streams the finished answer in chunks (tags never split)
+  so the number guard can check it in step 6. Each question logged in `chatbot_logs` (`provider='dalila2'`,
+  `success=0` = unanswered) → `log_id`. Contract tests use a fake agent (no LLM cost). 46 tests pass.
+  Tried: FR lots Monastir, price Choutrana, arabizi Gabès, Arabic Monastir, EN Sfax (none), documents (fallback),
+  12x7 (refused). Cost of all tries: $0.0006. Known: arabizi answers mix in French words (step 6).

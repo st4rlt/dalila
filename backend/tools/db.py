@@ -60,7 +60,9 @@ def _float(value: Any) -> Optional[float]:
 
 def _price(value: Any) -> Optional[float]:
     p = _float(value)
-    return p if p and p > 0 else None  # 0 in the DB means "unknown"
+    if not p or p <= 0:
+        return None  # 0 in the DB means "unknown"
+    return int(p) if p.is_integer() else p  # 100 not 100.0 (the LLM copies it as written)
 
 
 def _surface(value: Any) -> Optional[int]:
@@ -209,6 +211,15 @@ def get_zone_lots(zone_id: int) -> Optional[list[dict]]:
 
 
 # ---------- agent tools ----------
+
+
+def find_zone_id(name: str) -> Optional[int]:
+    """Zone id by (part of) its French or Arabic name. Shown zones first. None if nothing matches."""
+    like = f"%{name.strip()}%"
+    rows = _rows("""SELECT code_zone FROM zones
+                    WHERE zone_libelle_francais LIKE :n OR zone_libelle_arabe LIKE :n
+                    ORDER BY zone_show DESC, LENGTH(zone_libelle_francais) LIMIT 1""", n=like)
+    return rows[0]["code_zone"] if rows else None
 
 
 def search_lots(gouv_id: Optional[int] = None, zone_id: Optional[int] = None,

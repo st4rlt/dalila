@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     llm_model: str = "google/gemma-4-31b-it:free"
+    llm_fallback_model: str = "google/gemma-4-31b-it"  # used when the free model is busy (429)
     max_output_tokens: int = 400
     history_limit: int = 8
 

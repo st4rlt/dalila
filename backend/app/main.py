@@ -1,7 +1,8 @@
-"""FastAPI app: POST /chat (SSE) + map routes. Step 3: /chat is FAKE (fixed answer)."""
+"""FastAPI app: POST /chat (SSE) + map routes + local cahier PDFs."""
 import asyncio
-import itertools
 import json
+import logging
+import re
 from typing import AsyncIterator
 
 from fastapi import FastAPI, Request
@@ -11,12 +12,14 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sse_starlette.sse import EventSourceResponse
 
+from agent.graph import run_chat
+from app.chatlog import log_chat
 from app.config import get_settings
 from app.map_routes import router as map_router
-from app.schemas import ChatFinal, ChatIn, Source
-from app.tags import parse_tags
+from app.schemas import ChatFinal, ChatIn
 from tools.db import CAHIER_DIR
 
+logging.basicConfig(level=logging.INFO)
 settings = get_settings()
 app = FastAPI(title="Dalila 2.0")
 app.add_middleware(
@@ -28,8 +31,6 @@ app.add_middleware(
 app.include_router(map_router)
 if CAHIER_DIR.is_dir():  # scanned PDFs are local only (not in Git)
     app.mount("/files/cahier_charges", StaticFiles(directory=CAHIER_DIR), name="cahier_charges")
-
-_log_ids = itertools.count(1)
 
 
 @app.exception_handler(RequestValidationError)
@@ -49,30 +50,22 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-_FAKE_ANSWER = (
-    "Bonjour, je suis Dalila. La zone [[ZONE:930303:CHOUTRANA]] (Ariana) est proposée à 100 DT/m². "
-    "Voulez-vous voir les lots ? [[CHOIX:Voir les lots]] [[CHOIX:Autre zone]] "
-    "[[PDF:https://www.afi.nat.tn:Cahier des charges]]"
-)
+_CHUNK = re.compile(r"\[\[[^\]]*\]\]|\S+\s*|\s+")  # never split a tag across two tokens
 
 
-async def _fake_stream(body: ChatIn) -> AsyncIterator[dict]:
-    words = _FAKE_ANSWER.split(" ")
-    for i, word in enumerate(words):
-        chunk = word if i == 0 else " " + word
-        yield {"event": "token", "data": json.dumps({"text": chunk}, ensure_ascii=False)}
-        await asyncio.sleep(0.03)
-    final = ChatFinal(
-        message=_FAKE_ANSWER,
-        lang=body.lang or "fr",
-        script="latin",
-        tags=parse_tags(_FAKE_ANSWER),
-        sources=[Source(title="Base AFI (fake)", ref="zones")],
-        log_id=next(_log_ids),
-    )
+async def _stream(body: ChatIn) -> AsyncIterator[dict]:
+    history = [h.model_dump() for h in body.history]
+    result = await run_chat(body.message, history, body.lang)
+    log_id = await asyncio.to_thread(log_chat, body.message, result["message"], result["lang"], result["success"])
+    # The full answer is ready (so the number guard can check it); stream it in small chunks.
+    for piece in _CHUNK.findall(result["message"]):
+        yield {"event": "token", "data": json.dumps({"text": piece}, ensure_ascii=False)}
+        await asyncio.sleep(0.015)
+    final = ChatFinal(message=result["message"], lang=result["lang"], script=result["script"],
+                      tags=result["tags"], sources=result["sources"], log_id=log_id)
     yield {"event": "final", "data": final.model_dump_json()}
 
 
 @app.post("/chat")
 async def chat(body: ChatIn) -> EventSourceResponse:
-    return EventSourceResponse(_fake_stream(body))
+    return EventSourceResponse(_stream(body))
