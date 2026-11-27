@@ -1,0 +1,49 @@
+"""Settings loaded from the repo-root .env file."""
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore")
+
+    # LLM (OpenRouter, OpenAI-compatible)
+    openrouter_api_key: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    llm_model: str = "google/gemma-4-31b-it:free"
+    max_output_tokens: int = 400
+    history_limit: int = 8
+
+    # MariaDB
+    db_host: str = "127.0.0.1"
+    db_port: int = 3306
+    db_user: str = "afi"
+    db_password: str = "afi"
+    db_name: str = "afi"
+
+    # Search by meaning
+    chroma_dir: str = str(REPO_ROOT / "chroma_db")
+    embedding_model: str = "intfloat/multilingual-e5-small"
+
+    # AFI contact, used by the fallback
+    afi_phone: str = "+216 71 124 260"
+    afi_website: str = "www.afi.nat.tn"
+    afi_address: str = "9 et 13 rue Chott Mariem, Montplaisir, 1002 Tunis Belvédère"
+
+    # API
+    cors_origins: str = "http://localhost:3000"
+
+    @property
+    def db_url(self) -> str:
+        return (
+            f"mysql+pymysql://{self.db_user}:{self.db_password}"
+            f"@{self.db_host}:{self.db_port}/{self.db_name}?charset=utf8mb4"
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
