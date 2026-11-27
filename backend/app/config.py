@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     afi_address: str = "9 et 13 rue Chott Mariem, Montplaisir, 1002 Tunis Belvédère"
 
     # API
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "http://localhost:3000,http://localhost:3001"
     public_base_url: str = "http://localhost:8000"  # used to build /files/... PDF links
     docs_base_url: str = ""  # optional host for zone_documents files we don't have locally
     admin_token: str = ""  # if set, /admin/* needs header X-Admin-Token
