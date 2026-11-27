@@ -6,12 +6,17 @@
 //   [[PDF:url:label]] -> a link (only for a valid http(s) url)
 //   [[CHOIX:texte]]   -> a button under the text that sends the choice as the next message
 // Anything that cannot be linked stays as plain text (its label): no invented link or id.
+// The rest of the text is Markdown (bold, lists, tables) via react-markdown; raw HTML is never rendered.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import Markdown, { type Components } from "react-markdown";
+import remarkBreaks from "remark-breaks";
+import remarkGfm from "remark-gfm";
 import { findLotZone, useZoneIdSet } from "@/lib/chat/context";
 import { markChatSelection, useMapStore } from "@/lib/store";
 import type { ChatTag } from "@/lib/types";
 
 // Same patterns as backend/app/tags.py (PDF url may contain ':', the label is after the last ':').
+const TAG_HREF = "dalila-tag-";
 const TAG_RE = /\[\[(?:(ZONE|LOT):([^:\]]+):([^\]]+)|CHOIX:([^\]]+)|PDF:([^\]]+):([^:\]]+))\]\]/g;
 
 interface Part {
@@ -93,13 +98,8 @@ export default function RichAnswer({
   };
 
   const choices: string[] = [];
-  const nodes: ReactNode[] = parts.map((p, i) => {
-    if (typeof p === "string") return <span key={i}>{p}</span>;
+  const tagNode = (p: Part, i: number): ReactNode => {
     const t = confirmed.get(p.raw); // only tags the server confirmed are interactive
-    if (p.type === "CHOIX") {
-      if (t && !streaming) choices.push(t.label);
-      return null; // choices are shown as buttons under the text
-    }
     if (p.type === "PDF") {
       const url = t?.url ?? null;
       return isHttpUrl(url) ? (
@@ -158,14 +158,64 @@ export default function RichAnswer({
         {p.label}
       </strong>
     );
-  });
+  };
+
+  // Markdown (bold, lists, tables...) with the tags kept: each tag becomes a placeholder link
+  // "[label](#dalila-tag-N)" that the `a` renderer below swaps back for its chip / link / bold label.
+  const tagParts: Part[] = [];
+  let markdown = "";
+  for (const p of parts) {
+    if (typeof p === "string") {
+      markdown += p;
+    } else if (p.type === "CHOIX") {
+      if (confirmed.get(p.raw) && !streaming) choices.push(p.label); // shown as buttons under the text
+    } else {
+      markdown += `[${p.label.replace(/[[\]\\]/g, "\\$&")}](#${TAG_HREF}${tagParts.length})`;
+      tagParts.push(p);
+    }
+  }
+
+  const components: Components = {
+    a({ href, children }) {
+      if (href?.startsWith(`#${TAG_HREF}`)) {
+        const n = Number(href.slice(TAG_HREF.length + 1));
+        return tagParts[n] ? tagNode(tagParts[n], n) : <>{children}</>;
+      }
+      // A plain markdown link written by the model: only http(s), opened in a new tab.
+      return isHttpUrl(href) ? (
+        <a href={href} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline underline-offset-2">
+          {children}
+        </a>
+      ) : (
+        <>{children}</>
+      );
+    },
+    p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+    strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+    ul: ({ children }) => <ul className="mb-2 list-disc space-y-0.5 ps-5 last:mb-0">{children}</ul>,
+    ol: ({ children }) => <ol className="mb-2 list-decimal space-y-0.5 ps-5 last:mb-0">{children}</ol>,
+    h1: ({ children }) => <p className="mb-1 font-semibold">{children}</p>,
+    h2: ({ children }) => <p className="mb-1 font-semibold">{children}</p>,
+    h3: ({ children }) => <p className="mb-1 font-semibold">{children}</p>,
+    code: ({ children }) => <code className="rounded bg-brand-50 px-1 text-[0.92em]">{children}</code>,
+    table: ({ children }) => (
+      <div className="mb-2 overflow-x-auto last:mb-0">
+        <table className="w-full border-collapse text-[13px]">{children}</table>
+      </div>
+    ),
+    th: ({ children }) => <th className="border border-line px-2 py-1 text-start font-semibold">{children}</th>,
+    td: ({ children }) => <td className="border border-line px-2 py-1">{children}</td>,
+    img: () => null, // no images from answers
+  };
 
   return (
     <>
-      <p dir="auto" className="whitespace-pre-line break-words">
-        {nodes}
+      <div dir="auto" className="break-words">
+        <Markdown remarkPlugins={[remarkGfm, remarkBreaks]} components={components}>
+          {markdown}
+        </Markdown>
         {streaming && <span className="ms-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-brand-500 align-middle" />}
-      </p>
+      </div>
       {choices.length > 0 && (
         <div className="mt-2.5 flex flex-col items-start gap-1.5">
           {choices.map((c) => (
