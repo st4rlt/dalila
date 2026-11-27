@@ -5,8 +5,8 @@ Demo: Sat 28 Nov 2026, 14:00 (ESPRIT). Feature freeze: Sat 10:00.
 | # | Step | Target | Status |
 |---|------|--------|--------|
 | 1 | Folder structure, requirements.txt, .env.example, PROGRESS.md | | ✅ done |
-| 2 | docker-compose (MariaDB 10.11 + afi.sql), real schema | | ⏳ next |
-| 3 | Fake /chat (SSE) + fake /zones, /zones/{id}, /zones/{id}/lots | 13:00 | |
+| 2 | docker-compose (MariaDB 10.11 + afi.sql), real schema | | ✅ done |
+| 3 | Fake /chat (SSE) + fake /zones, /zones/{id}, /zones/{id}/lots | 13:00 | ⏳ next |
 | 4 | Real map endpoints + search_lots, zone_details (LOT_ETAT asked) | | |
 | 5 | LangGraph agent (OpenRouter Gemma 4 31B), topic guard, fallback | 16:00 | |
 | 6 | Language/script detection, arabizi, number guard, zones_near, compare_zones | 19:00 | |
@@ -19,6 +19,24 @@ Demo: Sat 28 Nov 2026, 14:00 (ESPRIT). Feature freeze: Sat 10:00.
 - AFI contact for the fallback comes from the dump (chatbot_connaissances): +216 71 124 260, www.afi.nat.tn,
   9 et 13 rue Chott Mariem, Montplaisir, 1002 Tunis Belvédère.
 
+## Database (real schema, checked 27 Nov)
+`docker compose up -d` (first start imports afi.sql in ~30 s). Shell:
+`docker exec -it dalila-db mariadb -uafi -pafi afi`
+
+- **zones** (185 rows; 50 with `zone_show=1`): `code_zone` int (no PK), `zone_libelle_francais`, `zone_libelle_arabe`,
+  `gouv_id` 1–24, `zone_sup_total`, `zone_sup_amenager`, `prixunitaire` int (0 = unknown, 110 zones > 0),
+  `zone_prix_prive`, `zone_lat`/`zone_long` **varchar** (36 zones empty), `zone_show`, `zone_type`, `zone_assainie`.
+- **No governorate table.** `gouv_id` = 24 governorates in French alphabetical order (1 Tunis, 2 Ariana, 3 Ben Arous,
+  4 Manouba, 5 Béja, 6 Bizerte, 7 Gabès, 8 Gafsa, 9 Jendouba, 10 Kairouan, 11 Kasserine, 12 Kébili, 13 Le Kef,
+  14 Mahdia, 15 Médenine, 16 Monastir, 17 Nabeul, 18 Sidi Bouzid, 19 Siliana, 20 Sfax, 21 Sousse, 22 Tataouine,
+  23 Tozeur, 24 Zaghouan). Hard-coded map in code.
+- **lots** (6579): `LOT_ID` PK, `ZONE_ID` **varchar** (join with `CAST`), `LOT_NUM` varchar, `LOT_SUP_LOTIS` m²,
+  `LOT_ETAT` (0–8, 96–101), `LOT_ETAT_INIT`, `LOT_NATURE`, `LOT_PROMOTEUR` (personal data, never expose), `LOT_CONTRAT_*`.
+- **lots_kml** (5354): PK (`ZONE_ID`, `LOT_NUM`), `LOT_COORDINATES` = KML text `lng,lat,0 lng,lat,0 …`. 4231 lots match.
+- **zone_commodites** (1501): `code_zone`, `zc_libelle_francais`/`_arabe` (e.g. A1 motorway), `zc_distance`, `zc_unite`, `value`.
+- **zone_services** (1628): `code_zone`, `categorie` (bank, clinique, college, ecole, faculte, hospital, hotel, lycee,
+  parking, poste, restaurant — 148 zones each), `nom`, `lat`, `lng`, `distance_km`.
+
 ## Run
 ```
 cd backend
@@ -29,3 +47,5 @@ uvicorn app.main:app --reload --port 8000
 ## Log
 - **Step 1** — `backend/` layout per CLAUDE.md (stub modules), `app/config.py` (settings from `.env`),
   `app/main.py` with `GET /health`, `requirements.txt`, `.env.example`.
+- **Step 2** — `docker-compose.yml` (mariadb:10.11, imports `data/afi.sql`, healthcheck, volume `dalila-db`).
+  Schema documented above. Open question: which `LOT_ETAT` values mean "available".

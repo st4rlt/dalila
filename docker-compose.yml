@@ -1,0 +1,26 @@
+# MariaDB 10.11 with the AFI dump. First start imports data/afi.sql (takes ~1 min).
+# Reset: docker compose down -v && docker compose up -d
+services:
+  db:
+    image: mariadb:10.11
+    container_name: dalila-db
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MARIADB_DATABASE: ${DB_NAME:-afi}
+      MARIADB_USER: ${DB_USER:-afi}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-afi}
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - ./data/afi.sql:/docker-entrypoint-initdb.d/01-afi.sql:ro
+      - dalila-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  dalila-db:
