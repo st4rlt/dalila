@@ -3,8 +3,9 @@
 /*
   Dalila design tokens.
   Colors come from the AFI "Charte Graphique" (assets/Charte Graphique AFI.pdf).
-  Font: Arial, as the charte requires. It is a system font, so nothing is
-  downloaded at build or run time (the demo works offline).
+  Fonts: Verdana (team choice; the charte suggests Arial, kept as a fallback), a system font.
+  Arabic: Tajawal (SIL Open Font License), served from public/fonts, so nothing is downloaded
+  from the internet at build or run time (the demo works offline).
 */
 @theme {
   /* Brand (AFI logo blues) */
@@ -40,16 +41,50 @@
   --color-ink-muted: #5b6b7a; /* secondary text */
   --color-ink-faint: #8a97a3;
 
-  --font-sans: Arial, "Helvetica Neue", Helvetica, "Segoe UI", Tahoma, sans-serif;
-  --font-arabic: "Segoe UI", Tahoma, Arial, sans-serif;
+  /* Tajawal only covers Arabic letters (unicode-range), so it is listed right after Verdana:
+     any Arabic word, even inside French text, is drawn in Tajawal. */
+  --font-sans: Verdana, Tajawal, Geneva, "DejaVu Sans", Tahoma, Arial, sans-serif;
+  --font-arabic: Tajawal, "Segoe UI", Tahoma, Arial, sans-serif;
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
+  /* Corner radii, kept small (soft, not sharp) */
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 7px;
+  --radius-2xl: 8px;
+  --radius: 3px;
 
   --shadow-panel: 0 1px 2px rgb(16 42 67 / 0.06), 0 1px 3px rgb(16 42 67 / 0.08);
   --shadow-pop: 0 4px 16px rgb(16 42 67 / 0.12);
 }
+
+/* Tajawal, Arabic letters only (files from @fontsource/tajawal, OFL: public/fonts/Tajawal-OFL.txt) */
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/tajawal-arabic-400-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/tajawal-arabic-500-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/tajawal-arabic-700-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+/* Bold Arabic text (600+) uses the 700 file */
 
 html,
 body {
@@ -116,4 +151,278 @@ body {
 @keyframes dalila-pulse {
   0%, 80%, 100% { opacity: 0.25; }
   40% { opacity: 1; }
+}
+
+/* ---------------------------------------------------------------------------------------- */
+/* Map redesign (Accent-style locator): duotone base map, AFI markers, floating panel         */
+/* ---------------------------------------------------------------------------------------- */
+
+/* Base map recolored in AFI blues (SVG filter #dalila-duotone in LeafletMap.tsx) */
+.dalila-map:not([data-basemap="satellite"]) .leaflet-tile-pane {
+  filter: url(#dalila-duotone);
+}
+.dalila-map[data-basemap="satellite"].leaflet-container {
+  background: #0d2233;
+}
+.dalila-map.leaflet-container {
+  background: #e9f0f6;
+}
+.dalila-map .leaflet-control-attribution {
+  background: rgb(255 255 255 / 0.7);
+  font-size: 10px;
+  color: var(--color-ink-faint);
+  border-top-left-radius: var(--radius-sm);
+}
+.dalila-map .leaflet-control-attribution a {
+  color: var(--color-ink-muted);
+}
+
+/* Zone marker: navy disc + factory glyph; small sky dot = lot plan available */
+.dz-wrap {
+  background: none;
+  border: 0;
+}
+/* Colors: zones in AFI blue, groups in AFI orange, selection in AFI yellow (green = Tunisia) */
+.dz-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background: var(--color-brand-600);
+  color: #fff;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgb(14 58 92 / 0.35);
+  transition: transform 140ms ease, background-color 140ms ease;
+  cursor: pointer;
+}
+.dz-pin.dz-hover {
+  transform: scale(1.18);
+  background: var(--color-brand-800);
+}
+.dz-pin.dz-selected {
+  background: var(--color-brand-900);
+  border-color: var(--color-sun);
+  transform: scale(1.25);
+  cursor: default;
+}
+.dz-pin.dz-selected::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-sun);
+  animation: dz-ring 1.8s ease-out infinite;
+}
+@keyframes dz-ring {
+  from { opacity: 0.8; transform: scale(0.7); }
+  to { opacity: 0; transform: scale(1.5); }
+}
+.dz-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: var(--color-sky);
+  border: 2px solid #fff;
+}
+
+/* Cluster: white disc, navy ring and count */
+.dz-cluster {
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  border: 2.5px solid #fff;
+  box-shadow: 0 0 0 5px rgb(233 78 27 / 0.22), 0 2px 6px rgb(14 58 92 / 0.25);
+  transition: transform 140ms ease, background-color 140ms ease;
+  cursor: pointer;
+}
+.dz-cluster:hover,
+.dz-cluster-hot {
+  transform: scale(1.12);
+  background: #c8400f;
+}
+
+/* Floating panel: "liquid glass" — translucent AFI blue, blurred map behind, light rim and
+   a soft top sheen. Softer on the eyes than a flat saturated blue; text stays readable.
+   Opacity 58–67 % (dark) and 53–64 % (light): lowered by 20 % in step 3g. */
+.dz-glass {
+  position: absolute;
+  isolation: isolate;
+  background: linear-gradient(165deg, rgb(36 108 160 / 0.58) 0%, rgb(20 74 116 / 0.62) 55%, rgb(14 58 92 / 0.67) 100%);
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+  backdrop-filter: blur(26px) saturate(150%);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    inset 0 -1px 0 rgb(255 255 255 / 0.06),
+    0 10px 36px rgb(14 58 92 / 0.28),
+    0 2px 6px rgb(14 58 92 / 0.12);
+}
+/* More see-through since step 3g: a soft shadow keeps small white text readable on light maps */
+.dz-glass {
+  text-shadow: 0 1px 2px rgb(14 58 92 / 0.35);
+}
+.dz-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 60% at 15% 0%, rgb(255 255 255 / 0.16), transparent 60%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.08), transparent 30%);
+}
+/* Light version of the same glass: header, legend, map buttons (dark text, AFI logo on it) */
+.dz-glass-light {
+  isolation: isolate;
+  background: linear-gradient(165deg, rgb(255 255 255 / 0.64) 0%, rgb(255 255 255 / 0.53) 100%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  backdrop-filter: blur(26px) saturate(160%);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    inset 0 -1px 0 rgb(23 89 139 / 0.06),
+    0 8px 28px rgb(14 58 92 / 0.16),
+    0 1px 3px rgb(14 58 92 / 0.1);
+}
+.dz-glass-light::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 10% 0%, rgb(255 255 255 / 0.5), transparent 60%);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dz-glass {
+    background: var(--color-brand-700);
+  }
+  .dz-glass-light {
+    background: rgb(255 255 255 / 0.96);
+  }
+}
+
+/* Floating panel */
+@keyframes dz-panel-kf {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.dz-panel-in {
+  animation: dz-panel-kf 200ms ease-out;
+}
+.dz-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+}
+.dz-search::-webkit-search-cancel-button {
+  display: none;
+}
+.dz-panel :focus-visible {
+  outline-color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dz-panel-in,
+  .dz-pin.dz-selected::after {
+    animation: none;
+  }
+  .dz-pin,
+  .dz-cluster {
+    transition: none;
+  }
+}
+
+.dz-search:focus-visible {
+  outline: none; /* the underline turns white on focus instead */
+}
+
+/* ---------------------------------------------------------------------------------------- */
+/* Dalila bubble + pop-out chat window                                                       */
+/* ---------------------------------------------------------------------------------------- */
+
+.dz-bubble {
+  transition: transform 180ms ease;
+}
+.dz-bubble:hover {
+  transform: scale(1.06);
+}
+.dz-bubble:active {
+  transform: scale(0.96);
+}
+.dz-bubble:focus-visible {
+  outline-offset: 4px;
+}
+
+.dz-chat-window {
+  transform-origin: bottom right;
+  transition: opacity 220ms ease, transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2), visibility 0s linear 0s;
+}
+.dz-chat-closed {
+  opacity: 0;
+  transform: translateY(16px) scale(0.92);
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 160ms ease, transform 160ms ease, visibility 0s linear 160ms;
+}
+.dz-chat-open {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+}
+
+@keyframes dz-greet-kf {
+  from { opacity: 0; transform: translateX(8px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.dz-greeting {
+  animation: dz-greet-kf 260ms ease-out;
+}
+
+/* Bevel & emboss (Photoshop style) for the glass header: light upper/left inner edge,
+   shaded lower/right inner edge, a soft inner glow on top and shade at the bottom. */
+.dz-glass-light.dz-bevel {
+  border-color: rgb(255 255 255 / 0.85);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.95),
+    inset 2px 0 0 rgb(255 255 255 / 0.55),
+    inset 0 -2px 0 rgb(14 58 92 / 0.2),
+    inset -2px 0 0 rgb(14 58 92 / 0.1),
+    inset 0 14px 16px -12px rgb(255 255 255 / 1),
+    inset 0 -16px 20px -14px rgb(14 58 92 / 0.3),
+    0 10px 30px rgb(14 58 92 / 0.18),
+    0 2px 4px rgb(14 58 92 / 0.12);
+}
+
+/* Thin strip in the AFI logo colors under the header */
+.dz-afi-strip {
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--color-brand-700) 0 40%,
+    var(--color-sky) 40% 58%,
+    var(--color-success) 58% 76%,
+    var(--color-sun) 76% 88%,
+    var(--color-accent) 88% 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dz-bubble,
+  .dz-chat-window,
+  .dz-chat-closed,
+  .dz-greeting {
+    transition: none;
+    animation: none;
+  }
 }

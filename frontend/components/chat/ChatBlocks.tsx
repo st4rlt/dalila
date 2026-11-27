@@ -45,14 +45,19 @@ function useLocate() {
   const selectZone = useMapStore((s) => s.selectZone);
   const focusLot = useMapStore((s) => s.focusLot);
   const setPanel = useMapStore((s) => s.setPanel);
+  // Phone/tablet: the chat covers the screen, so close it to show the map.
+  // Desktop: the chat window floats beside the map and stays open.
+  const showMap = () => {
+    if (!window.matchMedia("(min-width: 1024px)").matches) setPanel("map");
+  };
   return {
     zone: (z: ZoneCardData) => {
       selectZone(z.id);
-      setPanel("map"); // phone/tablet: show the map
+      showMap();
     },
     lot: (z: ZoneCardData, l: LotCardData) => {
       focusLot(z.id, l.id);
-      setPanel("map");
+      showMap();
     },
   };
 }
@@ -67,7 +72,7 @@ function ZoneCards({ zones, more }: { zones: ZoneCardData[]; more: number }) {
         return (
           <div
             key={String(z.id)}
-            className={`flex items-center justify-between gap-2 rounded-md border bg-surface px-3 py-2 ${active ? "border-brand-600" : "border-line"}`}
+            className={`flex items-center justify-between gap-2 rounded-md border bg-white/65 px-3 py-2 ${active ? "border-brand-600" : "border-white/80"}`}
           >
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-brand-700">{z.name_fr || z.name_ar}</p>
@@ -96,8 +101,8 @@ function LotList({ zone, lots, more }: { zone: ZoneCardData; lots: LotCardData[]
   const locate = useLocate();
   const selectedLotId = useMapStore((s) => s.selectedLotId);
   return (
-    <div className="overflow-hidden rounded-md border border-line bg-surface">
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-canvas px-3 py-1.5">
+    <div className="overflow-hidden rounded-md border border-white/80 bg-white/65">
+      <div className="flex items-center justify-between gap-2 border-b border-brand-900/10 bg-white/50 px-3 py-1.5">
         <p className="truncate text-xs font-semibold text-ink-muted">Zone {zone.name_fr || zone.name_ar}</p>
       </div>
       <ul className="divide-y divide-line">
@@ -123,7 +128,7 @@ function LotList({ zone, lots, more }: { zone: ZoneCardData; lots: LotCardData[]
         <button
           type="button"
           onClick={() => locate.zone(zone)}
-          className="w-full border-t border-line px-3 py-1.5 text-left text-xs font-medium text-brand-600 hover:bg-brand-50"
+          className="w-full border-t border-brand-900/10 px-3 py-1.5 text-left text-xs font-medium text-brand-600 hover:bg-white/60"
         >
           Voir les {formatNumber(more)} autres lots sur la carte →
         </button>
@@ -149,7 +154,7 @@ export function SuggestionChips({
           type="button"
           disabled={disabled}
           onClick={() => onPick(s)}
-          className="rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 transition-colors hover:border-brand-500 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md border border-brand-200 bg-white/55 px-3 py-1 text-xs font-medium text-brand-700 transition-colors hover:border-brand-500 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           {s}
         </button>

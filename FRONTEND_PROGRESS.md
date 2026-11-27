@@ -20,7 +20,7 @@ Regenerate local map data after `data/afi.sql` changes: `npm run data:local` (in
 |---|---|---|
 | 1 | Project audit and frontend foundation | DONE (commit `adc40b3`, not pushed) |
 | 2 | Layout and design system | DONE (commit `f131f0b`, not pushed) |
-| 3 | Map and zones | TESTING (not committed) |
+| 3 | Map and zones (+ 3b Accent-style redesign) | TESTING (not committed) |
 | 4 | Chat MVP (demo mode, no backend) | TESTING (not committed) |
 | 5 | Zone details and lots | NOT STARTED |
 | 6 | Search / conversational UI | NOT STARTED |
@@ -39,7 +39,7 @@ Regenerate local map data after `data/afi.sql` changes: `npm run data:local` (in
 
 **Implemented**
 - Design tokens in `app/globals.css` (`@theme`, Tailwind 4): AFI charte colors (primary `#17598B`, blue `#0A6FA9`, teal `#2C89AA`, orange accent `#E94E1B`, green `#008D36`), neutrals, status colors, radii, shadows. Light theme only.
-- Typography: **Arial** (the font the AFI charte requires), a system font. Arabic text falls back to Segoe UI / Tahoma. `next/font/google` (Geist) removed, so nothing is downloaded at build or run time.
+- Typography: **Verdana** (team choice since step 3c; Arial, the charte font, stays as a fallback), a system font. Arabic: **Tajawal** (since step 3d), served locally from `public/fonts/`. Arabic text falls back to Segoe UI / Tahoma. `next/font/google` (Geist) removed, so nothing is downloaded at build or run time.
 - Base components in `components/ui/`: `Button` (primary/secondary/ghost/danger, sm/md/icon, loading), `Card` + `CardHeader`, `Input` + `Textarea` (`dir="auto"` for Arabic), `Badge` (tones + dot, for lot status), `Spinner` + `TypingDots`, `States` (Empty, Loading, Error, Skeleton), `Icons` (inline SVG, no icon library).
 - App shell (`components/layout/AppShell.tsx`, `AppHeader.tsx`):
   - Header: AFI logo (unaltered, extracted from `assets/LOGO AFI.pdf`), Dalila avatar + name, backend status pill.
@@ -54,7 +54,7 @@ Regenerate local map data after `data/afi.sql` changes: `npm run data:local` (in
 
 **Design decisions**
 - shadcn/ui **not installed**. Our needs (button, card, input, badge, states) are covered by ~6 small files. shadcn would add Radix deps and setup time with little gain before the demo. Worth reconsidering only for the admin table or a dialog (step 8), if time allows.
-- No gradients, minimal radius (6–10px), one shadow level, AFI blue as the only strong color; orange only for the mock tag.
+- No gradients, minimal radius (2–8px since step 3e), one shadow level, AFI blue as the only strong color; orange only for the mock tag.
 
 **Files**: new `components/ui/*`, `components/layout/*`, `components/map/MapPanel.tsx`, `components/chat/ChatPanel.tsx`, `lib/cn.ts`, `app/design/page.tsx`, `public/afi-logo.png`, `public/dalila.png`. Modified `app/globals.css`, `app/layout.tsx`, `app/page.tsx`, `components/BackendStatus.tsx`, `package.json`. Deleted `public/dalila-mascot.png` and starter SVGs.
 **Dependencies added**: none.
@@ -119,6 +119,76 @@ Regenerate local map data after `data/afi.sql` changes: `npm run data:local` (in
 4. Click a dot in the far south (e.g. Tataouine): "Aucun tracé de lot disponible pour cette zone".
 5. Narrow the window below 1024 px: use "Carte" in the header; the map fills the panel.
 6. Optional: set `NEXT_PUBLIC_USE_MOCK=false` in `.env.local`, restart: "Carte indisponible" + "Réessayer" (no backend yet). Set it back to `true`.
+
+### Step 3b — Map redesign (Accent-style locator) — TESTING (not committed)
+
+Reference: awwwards.com "Store Locator: Interactive Map — Accent".
+- **Base map** recolored in AFI blue (duotone SVG filter `#dalila-duotone` on the OSM tile pane). Same OSM tiles, no API key. CARTO tiles were tried and rejected: they now require an API key.
+- **Markers**: navy AFI disc with a factory glyph; small sky dot = the zone has a lot plan; nearby zones merge into numbered clusters (own code, no new dependency; click = zoom in). Selected zone in orange with a pulse ring.
+- **Floating panel** (`components/map/ZonePanel.tsx`) replaces the old header and `MapSelectionCard` (now unused, can be deleted):
+  - Browse: big title, 3 counts (zones / lot plans / published prices), search FR + Arabic (accents and Arabic diacritics ignored), filters "Plan des lots" / "Prix publié", sort A→Z or price. Hovering a row highlights its marker and the other way round. The map shows only the zones that match the search and zooms to them.
+  - Zone: price/m², lot shapes, cumulated lot surface, median lot (min–max), Google Maps link, surface histogram (also the map legend), lot list (search by number, sort by number or size, surface bar), selected-lot card (surface, rank by size, share of the zone's lot surface).
+- **Lots colored by surface** (5 quantile classes, AFI blues); unknown surface = white, dashed outline; selected lot orange. The map flies to a lot when it is chosen (map, list or chat "Localiser") and keeps the panel's area free.
+- Custom zoom / "vue d'ensemble" controls, compact legend top right.
+- Below 720 px of map width the panel becomes a bottom sheet (handle to open/close).
+- Files: new `components/map/ZonePanel.tsx`, `components/map/mapUtils.ts`; rewritten `LeafletMap.tsx`, `MapPanel.tsx`; `lib/api.ts` + `getZoneIdsWithLots()` (local data only, `null` with the backend: the contract has no such endpoint); `app/globals.css` (map styles). Store, chat and contract types untouched.
+- Checks: `tsc`, `lint`, `build` OK. Tested 1440×900, 1280×800, 390×844: search (FR + AR), filters, zone → lot, chat "Localiser" on phone, panel collapse. No console errors.
+- Data notes: one zone has `prixunitaire` = 2022 (probably a year typed as a price), shown as is. Some lots have surface 0 in afi.sql: listed as "0 m²", drawn as unknown.
+
+### Step 3c — Dalila bubble, AFI colors, Verdana — TESTING (not committed)
+
+- **Dalila bubble**: her head (`public/dalila-head.png`, cropped from `assets/dalila-mascot.png`) in the bottom-right corner. A click pops the chat out: a floating 400 px window on desktop, full screen on phone/tablet (with a close button). Escape closes it. A "Une question ? Demandez à Dalila" hint shows once per browser session (desktop only). The chat stays mounted while closed, so the conversation is kept.
+- **Layout**: the map now takes the whole page. The header's "Carte / Dalila" switch is gone (the bubble replaces it). `store.panel` now means "chat window open" (`"chat"`) or closed (`"map"`, the default). Chat "Localiser" closes the window on phone/tablet only; on desktop it stays open and the map keeps the lot in the free space between the zone panel and the chat window.
+- **AFI colors on the map**: Tunisia in AFI green, neighbouring countries in AFI blue and orange hues (two countries that touch never share a color), blended over the blue base map so roads and labels stay readable. The colors fade when zoomed in on a zone so the lots stay the focus. Shapes: `public/local-data/countries.json` (106 KB), from Natural Earth (public domain) via the `world-atlas` npm package (10m for Tunisia and Malta, 50m for the others), extracted once; not a project dependency.
+- **AFI strip**: thin bar in the logo colors (blue, sky, green, yellow, orange) under the header.
+- **Font**: Verdana everywhere (Arabic text keeps Segoe UI / Tahoma).
+- Files: new `components/chat/ChatLauncher.tsx`, `public/dalila-head.png`, `public/local-data/countries.json`; changed `AppShell.tsx`, `AppHeader.tsx`, `ChatPanel.tsx` (optional `onClose`, `floating`), `ChatBlocks.tsx`, `lib/store.ts`, `LeafletMap.tsx`, `MapPanel.tsx`, `ZonePanel.tsx`, `app/globals.css`.
+- Checks: `tsc`, `lint`, `build` OK; 1440×900 and 390×844 (bubble, window, Localiser from the chat, greeting), no console errors.
+
+### Step 3d — Tajawal, softer neighbours, marker colors, phone fixes — TESTING (not committed)
+
+- **Arabic font: Tajawal** (SIL Open Font License), weights 400/500/700, Arabic letters only, served from `public/fonts/` (files from `@fontsource/tajawal`, license in `public/fonts/Tajawal-OFL.txt`). Listed right after Verdana, so every Arabic word uses it, even inside French text. Still works offline.
+- **Countries**: Tunisia keeps its AFI green; the neighbours' blue and orange are now muted so Tunisia stands out.
+- **Marker colors** (AFI palette, no green: green means Tunisia): zones in AFI blue `#0A6FA9`, groups (clusters) in AFI orange `#E94E1B`, selected zone in navy with an AFI yellow ring. Legend updated. Selected lot stays orange.
+- **No Amazigh (Tifinagh) writing**: it came from the standard OpenStreetMap tiles, which label Algeria and Morocco in Tifinagh + Arabic. The map now uses OpenStreetMap France tiles (French names only); standard OSM is used only if the French server does not answer at all.
+- **Phone: the chat closes**:
+  - Root cause on Jihed's laptop: the dev server kept serving the old `globals.css` (Turbopack missed the change), so the rule that hides the window (`.dz-chat-closed`) was missing. Fix: stop the server, delete `frontend/.next`, start again.
+  - Also fixed in code: the phone's Back button now closes the chat instead of leaving the app; the text field is no longer focused on touch screens (the keyboard covered the chat); bigger ✕ on phone.
+- Checks: `tsc`, `lint`, `build` OK; desktop 1440×900 and Pixel 7 emulation (open, ✕, Back), no console errors.
+
+### Step 3e — Glass zone panel, smaller corners — TESTING (not committed)
+
+- **Zone panel "liquid glass"** (`.dz-glass` in `globals.css`, used by `ZonePanel.tsx`): translucent AFI blue (72–84 % opacity, darker toward the bottom), the map behind blurred (`backdrop-filter: blur(22px) saturate(150%)`), a light rim, a soft top sheen. Easier on the eyes than the flat blue; white text stays readable. Key figures box made translucent to match. Browsers without `backdrop-filter` get the solid AFI blue.
+- **Smaller corners everywhere** (soft, never sharp): theme radii now 2–8 px (`--radius-xs` 2, `sm` 3, `md` 4, `lg` 6, `xl` 7, `2xl` 8). Pill shapes (filter chips, chat suggestions, legend, zoom buttons, status pill, badges, small icon buttons) now use 4–6 px corners. Circles stay circles: Dalila's bubble and avatars, markers, dots, spinner.
+- Checks: `tsc`, `lint`, `build` OK; screenshots 1440×900 (zone view, chat open).
+
+### Step 3f — Satellite view, glass header — TESTING (not committed)
+
+- **Plan / Satellite switch** (glass buttons above the zoom controls; the choice is remembered in the browser):
+  - Satellite = Esri World Imagery ("Google Earth" style, no API key) + Esri place names on top. Those names are in Latin script only (mostly English: "Tunisia", "Tripoli"); no Amazigh.
+  - On satellite: no blue filter and no country colors (they would darken the photo), only Tunisia's border as a green line; lots slightly more see-through so the ground shows.
+  - Imagery stops at zoom 18 and is enlarged at 19.
+- **Glass header**: the map now fills the whole screen and the header floats over its top edge as a light "liquid glass" bar (same recipe as the zone panel, white tint so the AFI logo stays on a light background), with the AFI color strip along its bottom edge. Legend, zoom/basemap buttons and the offline notice use the same light glass. The zone panel, legend and camera keep clear of the header (`HEADER_INSET` in `MapPanel.tsx`).
+- Phone: offline notice shortened to "Fond de carte hors ligne".
+- Files: `LeafletMap.tsx`, `MapPanel.tsx`, `ZonePanel.tsx`, `AppShell.tsx`, `AppHeader.tsx`, `globals.css`.
+- Checks: `tsc`, `lint`, `build` OK; 1440×900 (plan, satellite, reload keeps satellite) and Pixel 7, no console errors.
+
+### Step 3g — Glass Dalila pop-ups, more transparency — TESTING (not committed)
+
+- **Dalila pop-ups in light glass**: the chat window (messages, answer cards, suggestions, input field and the "Sur la carte" line all semi-transparent) and the "Une question ?" hint. On phone the full-screen chat is glass too.
+- **Dalila bubble**: glass rim (the old white ring), her head fully opaque inside.
+- **Header**: top margin 8 → 12 px (`HEADER_INSET` 64 → 68).
+- **20 % more transparency on every glass surface** (opacity × 0.8): blue glass 58–67 %, light glass 53–64 %. Blur raised 22 → 26 px, and a soft text shadow in the blue glass, so text stays readable.
+- Files: `globals.css`, `AppHeader.tsx`, `MapPanel.tsx`, `ChatPanel.tsx`, `ChatLauncher.tsx`, `MessageBubble.tsx`, `Composer.tsx`, `ChatBlocks.tsx`.
+- Checks: `tsc`, `lint`, `build` OK; 1440×900 (bubble, chat with an answer) and Pixel 7, no console errors.
+
+### Step 3h — Readable map labels, bevelled header, bigger logo — TESTING (not committed)
+
+- **Map labels readable again in "Plan"**: the blue duotone filter now has 4 stops, so dark map text and roads become a deep AFI navy instead of a mid blue (stays readable under the country colors); Tunisia's green is lighter (`#c2e6c9`). Tuned on the real OSM France tiles.
+- **Header bevel** (Photoshop "bevel & emboss" look, `.dz-bevel`): light upper/left inner edge, shaded lower/right inner edge, inner glow on top and shade at the bottom, on top of the light glass.
+- **AFI logo ×1.33** (40 → 53 px high); header 56 → 64 px high to fit it (`HEADER_INSET` 68 → 76).
+- Files: `LeafletMap.tsx`, `MapPanel.tsx`, `AppHeader.tsx`, `ChatLauncher.tsx`, `globals.css`.
+- Checks: `tsc`, `lint`, `build` OK, no console errors.
 
 ## Step 4 — Chat MVP (demo mode, no backend) — TESTING
 
