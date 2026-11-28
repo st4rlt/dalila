@@ -15,7 +15,7 @@ from sse_starlette.sse import EventSourceResponse
 from agent.graph import run_chat
 from app.admin_routes import router as admin_router
 from app.chatlog import log_chat
-from app.config import get_settings
+from app.config import REPO_ROOT, get_settings
 from app.map_routes import router as map_router
 from app.schemas import ChatFinal, ChatIn
 from tools.db import CAHIER_DIR
@@ -34,6 +34,9 @@ app.include_router(map_router)
 app.include_router(admin_router)
 if CAHIER_DIR.is_dir():  # scanned PDFs are local only (not in Git)
     app.mount("/files/cahier_charges", StaticFiles(directory=CAHIER_DIR), name="cahier_charges")
+DOCUMENTS_DIR = REPO_ROOT / "data" / "documents"  # AFI PDFs in Git: acquisition form, investment law, AFI Mag
+if DOCUMENTS_DIR.is_dir():
+    app.mount("/files/documents", StaticFiles(directory=DOCUMENTS_DIR), name="documents")
 
 
 @app.on_event("startup")

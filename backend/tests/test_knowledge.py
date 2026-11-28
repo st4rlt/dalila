@@ -76,3 +76,17 @@ def _answer_questions(ids: set[int]) -> set[str]:
 
     rows = json.loads((Path(get_settings().index_dir) / "kb_rows.json").read_text(encoding="utf-8"))
     return {r["ref"] for r in rows if r["id"] in {f"ans-{i}" for i in ids}}
+
+
+@needs_index
+def test_afi_magazine_names_the_pdg() -> None:
+    hits = search_knowledge("Qui est le Président-Directeur Général (PDG) de l'AFI ?", k=5)
+    assert any("MEJRI" in h["text"].upper() and h["title"].startswith("AFI Mag") for h in hits)
+
+
+@needs_index
+def test_afi_website_and_law_are_indexed() -> None:
+    hours = search_knowledge("horaires de travail de l'AFI", k=4)
+    assert any(h["title"].endswith("(site AFI)") and h["url"].startswith("https://www.afi.nat.tn") for h in hours)
+    law = search_knowledge("garanties de l'investisseur loi de l'investissement 2016-71", k=4)
+    assert any(h["title"].startswith("Loi n° 2016-71") and "p." in h["ref"] for h in law)

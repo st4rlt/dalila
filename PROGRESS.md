@@ -188,3 +188,11 @@ cd backend
   `API_et_modeles.md` (models, services, libraries with licence, cost), `Limites_et_travail_restant.md`
   (one page). Runner now reports time and number accuracy. Real OpenRouter usage so far: $0.058
   (~$0.0005 per question). `chromadb` removed from requirements (unused).
+- **New sources (28 Nov)** — AFI website: `scripts/fetch_afi_site.py` reads 20 public French pages of www.afi.nat.tn
+  (presentation, missions, services, legal framework, contact, hours, zones, partners, Marhba label...) -> 17 pages
+  with text in `data/afi_site/*.md` (org chart is an image; the REST API is closed by the site's security, so plain
+  HTML pages, 1.5 s apart). AFI PDFs in `data/documents/` (in Git, served at `/files/documents/`): acquisition form,
+  Loi 2016-71 (investment law), AFI Mag hors-série Feb 2025 (names the PDG, Kais Mejri, p. 4); text by page in
+  `data/documents_text/*.md` (`scripts/extract_documents.py`, needs pdftotext). Indexed by `build_index.py`:
+  website cut by heading (cited "<page> (site AFI)" + link), PDFs by page (cited "p. N", law "art. N, p. N").
+  Re-run `scripts.build_index` after pulling.

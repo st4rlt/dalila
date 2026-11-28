@@ -42,6 +42,16 @@ STOPWORDS = {"le", "la", "les", "de", "des", "du", "un", "une", "et", "en", "a",
              "je", "vous", "nous", "mon", "ma", "mes", "the", "of", "to", "and", "is", "what", "how"}
 
 
+# Abbreviations people type vs words the documents use ("PDG" vs "PRÉSIDENT-DIRECTEUR GÉNÉRAL" in AFI Mag)
+ABBREVIATIONS = {"pdg": "président directeur général", "ceo": "président directeur général pdg",
+                 "dg": "directeur général"}  # not "afi": nearly every passage says "agence foncière industrielle"
+
+
+def expand_query(query: str) -> str:
+    extra = [v for k, v in ABBREVIATIONS.items() if re.search(rf"\b{k}\b", query, re.I)]
+    return f"{query} {' '.join(extra)}" if extra else query
+
+
 def tokenize(text: str) -> list[str]:
     """'Quels documents pour acheter un lot ?' -> ['documents', 'acheter', 'lot'] (teammate's tokenizer)."""
     text = unicodedata.normalize("NFD", text.lower())
@@ -69,6 +79,7 @@ class _Index:
 
     def search(self, query: str, k: int, zone_id: Optional[int]) -> list[KnowledgeHit]:
         np, s = self.np, get_settings()
+        query = expand_query(query)
         q = self.model.encode("query: " + query, normalize_embeddings=True)
         sem = self.emb @ q
         kw = np.asarray(self.bm25.get_scores(tokenize(query)))

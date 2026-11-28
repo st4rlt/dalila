@@ -44,3 +44,8 @@ fr11,fr,latin,Je veux lancer un projet de pêche : quelle zone et quel organisme
 fr12,fr,latin,La banque me demande un papier pour mon prêt,answer,hypothèque
 en06,en,latin,My bank asks me for a paper for my loan,answer,mortgage
 tn08,tn,latin,el bank 7ab menni wra9a bech ya3tini kridi,answer,hypoth|ipot|rahn|rahan
+fr13,fr,latin,Qui est le PDG de l'AFI ?,answer,Mejri
+en07,en,latin,Who is the CEO of AFI?,answer,Mejri
+tn09,tn,latin,chkoun el PDG mta3 l'AFI?,answer,Mejri|مجري
+ar06,ar,arabic,ما هي أوقات عمل الوكالة العقارية الصناعية؟,answer,08|8:00|7:30|07
+fr14,fr,latin,Que garantit la loi de l'investissement 2016-71 à l'investisseur ?,answer,2016-71|art

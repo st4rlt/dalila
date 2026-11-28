@@ -80,8 +80,9 @@ def zone_details(zone: str) -> str:
 
 @tool
 def search_knowledge(question_in_french: str, zone: Optional[str] = None) -> str:
-    """AFI rules, procedures, acquisition steps, documents to provide, incentives, investment aid, and the zones'
-    cahiers des charges (construction rules, height, setbacks, obligations). Write the question IN FRENCH
+    """AFI rules, procedures, acquisition steps, documents to provide, incentives, investment aid, the investment
+    law (Loi 2016-71), the AFI itself (PDG / management, history, missions, services, contact, hours: AFI website and
+    AFI Mag 2025), and the zones' cahiers des charges (construction rules, height, setbacks). Write the question IN FRENCH
     (the documents are in French), whatever the user's language. Give the zone if the question is about one.
     Returns passages with title + ref to cite."""
     query = question_in_french
