@@ -81,15 +81,20 @@ export interface StreamHandlers {
 /** POST /chat and dispatch the stream. Never throws. Exactly one of onFinal / onError is called. */
 export async function streamChat(
   apiUrl: string,
-  body: { message: string; history: ChatTurn[]; lang?: string },
+  body: { message: string; history: ChatTurn[]; lang?: string; session_id?: string | null },
   h: StreamHandlers,
   signal: AbortSignal,
+  token?: string | null,
 ): Promise<void> {
   let res: Response;
   try {
     res = await fetch(`${apiUrl}/chat`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify(body),
       signal,
     });
@@ -127,6 +132,7 @@ export async function streamChat(
           tags: Array.isArray(f.tags) ? f.tags : [],
           sources: Array.isArray(f.sources) ? f.sources : [],
           log_id: typeof f.log_id === "number" ? f.log_id : null,
+          session_id: typeof f.session_id === "string" ? f.session_id : null,
         });
       }
     } catch {

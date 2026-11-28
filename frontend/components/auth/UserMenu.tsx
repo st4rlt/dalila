@@ -1,0 +1,97 @@
+"use client";
+
+// Header account button: "Se connecter" when logged out; initials + menu (conversations, logout) when logged in.
+import { useEffect, useRef, useState } from "react";
+import { restoreAuth, useAuth } from "@/lib/auth";
+import { useMapStore } from "@/lib/store";
+import { Icon } from "@/components/ui/Icons";
+
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+}
+
+export default function UserMenu() {
+  const user = useAuth((s) => s.user);
+  const openDialog = useAuth((s) => s.openDialog);
+  const logout = useAuth((s) => s.logout);
+  const setHistoryOpen = useAuth((s) => s.setHistoryOpen);
+  const setPanel = useMapStore((s) => s.setPanel);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => restoreAuth(), []);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  if (!user)
+    return (
+      <button
+        type="button"
+        onClick={() => openDialog("login")}
+        className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-canvas"
+      >
+        <Icon name="user" size={16} />
+        <span className="hidden sm:inline">Se connecter</span>
+      </button>
+    );
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-[13px] font-semibold text-ink hover:bg-canvas"
+      >
+        <span className="grid h-7 w-7 place-items-center rounded-full bg-brand-700 text-[12px] font-bold text-white">{initials(user.name)}</span>
+        <span className="hidden max-w-[9rem] truncate sm:inline" dir="auto">
+          {user.name.split(" ")[0]}
+        </span>
+      </button>
+      {open && (
+        <div role="menu" className="dz-panel-in absolute right-0 top-11 z-[1200] w-64 overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-pop)]">
+          <div className="border-b border-line px-4 py-3">
+            <p className="truncate text-[14px] font-semibold text-ink" dir="auto">
+              {user.name}
+            </p>
+            <p className="truncate text-[12px] text-ink-muted">{user.email}</p>
+          </div>
+          <MenuItem
+            icon="history"
+            onClick={() => {
+              setOpen(false);
+              setPanel("chat");
+              setHistoryOpen(true);
+            }}
+          >
+            Mes conversations
+          </MenuItem>
+          <MenuItem
+            icon="logout"
+            onClick={() => {
+              setOpen(false);
+              logout();
+            }}
+          >
+            Se déconnecter
+          </MenuItem>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MenuItem({ icon, onClick, children }: { icon: "history" | "logout"; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" role="menuitem" onClick={onClick} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[14px] text-ink hover:bg-canvas">
+      <Icon name={icon} size={17} className="text-ink-muted" />
+      {children}
+    </button>
+  );
+}

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import BackendStatus from "@/components/BackendStatus";
+import UserMenu from "@/components/auth/UserMenu";
 import { useMapStore } from "@/lib/store";
 import { useSelectionLabel } from "@/lib/useZones";
 import { cn } from "@/lib/cn";
@@ -58,6 +59,7 @@ export default function AppHeader() {
       <div className="flex-1 md:hidden" />
 
       <BackendStatus />
+      <UserMenu />
 
       <button
         type="button"

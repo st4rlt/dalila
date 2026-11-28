@@ -12,6 +12,7 @@ export interface ChatRequest {
   message: string; // 1..500 chars
   history: ChatTurn[]; // <= 20 items
   lang?: string;
+  session_id?: string | null; // logged-in users: conversation to continue
 }
 
 /** Tag found in an answer. `raw` is the exact text in `message` to replace. */
@@ -37,6 +38,8 @@ export interface ChatFinal {
   tags: ChatTag[];
   sources: ChatSource[];
   log_id: number | null;
+  /** Saved conversation id (logged-in users only), to send back with the next question. */
+  session_id?: string | null;
 }
 
 export type ZoneId = number | string;

@@ -3,6 +3,7 @@
 import AppHeader from "./AppHeader";
 import MapPanel from "@/components/map/MapPanel";
 import ChatLauncher from "@/components/chat/ChatLauncher";
+import AuthDialog from "@/components/auth/AuthDialog";
 
 /**
  * Main layout: a docked header, then the map with the discovery panel docked on its left
@@ -19,6 +20,7 @@ export default function AppShell() {
         </section>
       </main>
       <ChatLauncher />
+      <AuthDialog />
     </div>
   );
 }

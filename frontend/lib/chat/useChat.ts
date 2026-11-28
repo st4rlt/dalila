@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MAX_HISTORY, MAX_MESSAGE_CHARS } from "@/lib/config";
 import { useMapStore } from "@/lib/store";
+import { type SavedMessage, useAuth } from "@/lib/auth";
 import type { ChatTurn } from "@/lib/types";
 import { chatService } from "./service";
 import type { ChatErrorCode, ChatMessage } from "./types";
@@ -106,7 +107,27 @@ export function useChat() {
     abortRef.current = null;
     inFlight.current = false;
     setMessages([]);
+    useAuth.getState().setSessionId(null); // the next question starts a new saved conversation
   }, []);
 
-  return { messages, send, reset, busy, suggestions, origin: chatService.origin };
+  /** Open a saved conversation (logged-in users): its messages come back, and new questions continue it. */
+  const load = useCallback((saved: SavedMessage[], sessionId: string) => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    inFlight.current = false;
+    setMessages(
+      saved.map((m) => ({
+        id: newId(),
+        role: m.role,
+        text: m.role === "assistant" ? (m.final?.message ?? m.content) : m.content,
+        blocks: [],
+        status: "done" as const,
+        origin: m.role === "assistant" ? ("live" as const) : null,
+        ...(m.role === "assistant" && m.final ? { tags: m.final.tags, sources: m.final.sources, logId: m.final.log_id } : {}),
+      })),
+    );
+    useAuth.getState().setSessionId(sessionId);
+  }, []);
+
+  return { messages, send, reset, load, busy, suggestions, origin: chatService.origin };
 }

@@ -7,11 +7,17 @@ import { useMapStore } from "@/lib/store";
 import { useSelectionLabel } from "@/lib/useZones";
 import { contextQuestions, useSelectionFacts } from "@/lib/chat/context";
 import { cn } from "@/lib/cn";
+import { useAuth } from "@/lib/auth";
+import { Icon } from "@/components/ui/Icons";
+import ChatHistory from "./ChatHistory";
 import Composer from "./Composer";
 import MessageBubble from "./MessageBubble";
 
 export default function ChatPanel({ onClose, floating }: { onClose?: () => void; floating?: boolean } = {}) {
-  const { messages, send, reset, busy, suggestions, origin } = useChat();
+  const { messages, send, reset, load, busy, suggestions, origin } = useChat();
+  const user = useAuth((s) => s.user);
+  const historyOpen = useAuth((s) => s.historyOpen);
+  const setHistoryOpen = useAuth((s) => s.setHistoryOpen);
   const endRef = useRef<HTMLDivElement>(null);
   const demo = origin === "demo";
 
@@ -62,18 +68,36 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
           </h2>
           <p className="truncate text-[12px] text-ink-muted">Assistante foncière de l&apos;AFI</p>
         </div>
+        {user && (
+          <button
+            type="button"
+            onClick={() => setHistoryOpen(!historyOpen)}
+            aria-pressed={historyOpen}
+            title="Mes conversations"
+            aria-label="Mes conversations"
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium hover:bg-subtle hover:text-ink",
+              historyOpen ? "bg-subtle text-ink" : "text-ink-muted",
+            )}
+          >
+            <Icon name="history" size={17} />
+          </button>
+        )}
         {messages.length > 0 && (
           <button
             type="button"
-            onClick={reset}
-            title="Effacer la conversation"
+            onClick={() => {
+              reset();
+              setHistoryOpen(false);
+            }}
+            title="Nouvelle conversation"
             aria-label="Nouvelle conversation"
             className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-ink-muted hover:bg-subtle hover:text-ink"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4" />
             </svg>
-            <span className="hidden sm:inline">Nouvelle conversation</span>
+
           </button>
         )}
         {onClose && (
@@ -93,7 +117,18 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
 
       {/* Messages */}
       <div className="dz-scroll min-h-0 flex-1 overflow-y-auto px-4 py-5" aria-live="polite">
-        {messages.length === 0 ? (
+        {user && historyOpen ? (
+          <ChatHistory
+            onOpen={(saved, id) => {
+              load(saved, id);
+              setHistoryOpen(false);
+            }}
+            onNew={() => {
+              reset();
+              setHistoryOpen(false);
+            }}
+          />
+        ) : messages.length === 0 ? (
           <Welcome suggestions={suggestions} onPick={send} demo={demo} />
         ) : (
           <div className="space-y-5">
@@ -113,12 +148,16 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
 
 function Welcome({ suggestions, onPick, demo }: { suggestions: string[]; onPick: (s: string) => void; demo: boolean }) {
   const { zone } = useSelectionLabel();
+  const user = useAuth((s) => s.user);
+  const openDialog = useAuth((s) => s.openDialog);
   return (
     <div className="flex min-h-full flex-col justify-center gap-5">
       <div className="flex items-end gap-3">
         <Image src="/dalila.png" alt="Dalila" loading="eager" width={72} height={96} className="h-24 w-auto" />
         <div className="pb-1">
-          <p className="text-[17px] font-semibold leading-snug text-ink">Bonjour, je suis Dalila.</p>
+          <p className="text-[17px] font-semibold leading-snug text-ink" dir="auto">
+            {user ? `Bonjour ${user.name}, je suis Dalila.` : "Bonjour, je suis Dalila."}
+          </p>
           <p className="mt-1 text-[14px] leading-relaxed text-ink-muted">
             Je vous aide à trouver un terrain industriel de l&apos;AFI : zones, lots disponibles, prix et démarches.
           </p>
@@ -153,6 +192,16 @@ function Welcome({ suggestions, onPick, demo }: { suggestions: string[]; onPick:
             ))}
           </div>
         </div>
+      )}
+
+      {!user && !demo && (
+        <button
+          type="button"
+          onClick={() => openDialog("login")}
+          className="inline-flex items-center gap-2 self-start rounded-md bg-brand-50 px-3 py-2 text-[13px] font-medium text-brand-800 hover:bg-brand-100"
+        >
+          <Icon name="user" size={15} /> Connectez-vous pour retrouver vos conversations
+        </button>
       )}
 
       <p className="text-[12px] leading-relaxed text-ink-muted">
