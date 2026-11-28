@@ -7,7 +7,6 @@ import { stopSpeaking, useSpeech } from "@/lib/tts";
 import { errorText } from "@/lib/chat/useChat";
 import { useT } from "@/lib/i18n";
 import type { ChatMessage } from "@/lib/chat/types";
-import type { ChatSource } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import ChatBlocks from "./ChatBlocks";
 import RichAnswer from "./RichAnswer";
@@ -77,7 +76,6 @@ export default function MessageBubble({
           </div>
         )}
 
-        {done && live && <Sources sources={message.sources ?? []} />}
         {done && live && <VoiceStatus id={message.id} />}
         {done && origin === "demo" && (
           <p className="mt-2 text-[11px] text-ink-muted">{t("chat.demoAnswer")}</p>
@@ -111,47 +109,5 @@ function VoiceStatus({ id }: { id: string }) {
       {loading ? <Spinner size="sm" /> : <Icon name="stop" size={15} />}
       <span>{loading ? t("tts.loading") : t("tts.stop")}</span>
     </button>
-  );
-}
-
-const isHttpUrl = (u?: string | null) => {
-  if (!u) return false;
-  try {
-    const p = new URL(u);
-    return p.protocol === "http:" || p.protocol === "https:";
-  } catch {
-    return false;
-  }
-};
-
-/** #49: where the answer comes from. An empty list is said plainly, never hidden. */
-function Sources({ sources }: { sources: ChatSource[] }) {
-  const { t } = useT();
-  if (!sources.length) {
-    return (
-      <p className="mt-2.5 flex items-center gap-1.5 text-[12px] text-ink-muted">
-        <span className="h-1.5 w-1.5 rounded-full bg-ink-faint" aria-hidden />
-        {t("chat.noSource")}
-      </p>
-    );
-  }
-  return (
-    <div className="mt-2.5 border-s-2 border-brand-200 ps-3">
-      <p className="dz-eyebrow">{sources.length > 1 ? t("chat.sources") : t("chat.source")}</p>
-      <ul className="mt-1 space-y-0.5">
-        {sources.map((s, i) => (
-          <li key={i} className="text-[12px] leading-snug text-ink-muted">
-            {isHttpUrl(s.url) ? (
-              <a href={s.url!} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline underline-offset-2">
-                <span dir="auto">{s.title}</span> ↗
-              </a>
-            ) : (
-              <span className="font-medium text-ink">{s.title}</span>
-            )}
-            {s.ref && <span> · {s.ref}</span>}
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

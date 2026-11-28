@@ -1,4 +1,4 @@
-"""Turn one of Dalila's written answers into text she can read aloud, plus the voice direction.
+"""Turn one of Dalila's written answers into the text she reads aloud.
 
 The answer stays the source of truth: nothing is invented here. Tags become their label, buttons
 and links are dropped, the contact block becomes one short sentence, and in Tunisian (Arabic
@@ -139,36 +139,17 @@ def _tunisian_numbers_and_units(text: str) -> str:
     return _NUMBER.sub(_say_number, text)
 
 
-# ---------- voice direction ----------
+# ---------- arabizi ----------
 
-_ARABIC = re.compile(r"[؀-ۿ]")
+_ARABIC = re.compile(r"[\u0600-\u06ff]")
 _LATIN = re.compile(r"[A-Za-z]")
-
-PERSONA = "a warm, friendly young Tunisian woman who advises investors on industrial land"
-STYLE = {
-    "tn": f"Read this aloud in Tunisian Derja (Tunis dialect), like {PERSONA}. "
-          "Natural Tunisian pronunciation, not Standard Arabic, not Egyptian:",
-    "dz": f"Read this aloud in Algerian Darja, like {PERSONA}. Natural Algerian pronunciation:",
-    "ly": f"Read this aloud in Libyan Arabic, like {PERSONA}. Natural Libyan pronunciation:",
-    "ar": f"Read this aloud in clear Modern Standard Arabic, like {PERSONA}:",
-    "fr": f"Read this aloud in natural French, like {PERSONA}:",
-    "en": f"Read this aloud in natural English, like {PERSONA}:",
-    "de": f"Read this aloud in natural German, like {PERSONA}:",
-    "tr": f"Read this aloud in natural Turkish, like {PERSONA}:",
-}
-STYLE_ARABIZI = {
-    "tn": "This is Tunisian Derja written in Latin letters (arabizi: 3 = ع, 7 = ح, 9 = ق, 5 = خ). "
-          f"Read it aloud in natural Tunisian Derja, like {PERSONA}:",
-    "dz": "This is Algerian Darja written in Latin letters (arabizi). "
-          f"Read it aloud in natural Algerian Darja, like {PERSONA}:",
-    "ly": "This is Libyan Arabic written in Latin letters (arabizi). "
-          f"Read it aloud in natural Libyan Arabic, like {PERSONA}:",
-}
+_DIALECTS = ("tn", "dz", "ly")
+LANGS = ("tn", "dz", "ly", "ar", "fr", "en", "de", "tr")
 
 
 def is_arabizi(text: str, lang: str) -> bool:
     """Derja written in Latin letters. The contact block (always Latin) is not counted."""
-    if lang not in STYLE_ARABIZI:
+    if lang not in _DIALECTS:
         return False
     body = "\n".join(l for l in text.splitlines() if not (_PHONE.search(l) or _URL.search(l) or _EMAIL.search(l)))
     return len(_LATIN.findall(body)) > 2 * len(_ARABIC.findall(body))
@@ -184,7 +165,7 @@ def _shorten(text: str) -> str:
 
 def spoken_text(answer: str, lang: str) -> str:
     """Text to read aloud for one answer (lang = the answer's language code)."""
-    lang = lang if lang in STYLE else "fr"
+    lang = lang if lang in LANGS else "fr"
     arabizi = is_arabizi(answer, lang)
     text = _TAG.sub(_tag_label, answer)
     text = _MD_LINK.sub(r"\1", text)
@@ -201,7 +182,7 @@ def spoken_text(answer: str, lang: str) -> str:
 _SENTENCE = re.compile(r"[^.!?؟\n]*(?:[.!?؟]+|\n|$)")
 
 
-def speech_parts(spoken: str, first: int = 160, rest: int = 420, max_parts: int = 5) -> list[str]:
+def speech_parts(spoken: str, first: int = 160, rest: int = 600, max_parts: int = 3) -> list[str]:
     """Split the spoken text at sentence ends: a short first part (so the voice starts within a few
     seconds) then bigger parts, generated while the first one plays."""
     sentences = [s.strip() for s in _SENTENCE.findall(spoken) if s.strip()]
@@ -214,9 +195,3 @@ def speech_parts(spoken: str, first: int = 160, rest: int = 420, max_parts: int 
         else:
             parts[-1] = f"{parts[-1]} {s}"
     return parts or [spoken]
-
-
-def voice_direction(answer: str, lang: str) -> str:
-    """One line telling the voice how to speak (language, dialect, persona)."""
-    lang = lang if lang in STYLE else "fr"
-    return STYLE_ARABIZI[lang] if is_arabizi(answer, lang) else STYLE[lang]

@@ -46,7 +46,8 @@ docker-compose.yml
 - `POST /feedback {log_id, useful}`, `GET /admin/unanswered`, `GET /admin/scores`
 - Voice: `POST /tts {log_id, message, part?}` -> `audio/wav` (Gemini TTS, voice in `.env`; `TTS_MODELS` are tried
   in turn, the free tier allows only 10 requests a day per model). The UI speaks only answers to questions asked
-  with the microphone (no listen button, no auto-read). `message` must be
+  with the microphone (no listen button, no auto-read). Only the answer text is sent to the voice: the TTS models
+  read any instruction line aloud, so there is no style prompt. At most 3 parts per answer. `message` must be
   the answer's exact text (checked against `chatbot_logs`). Long answers come in parts: header `X-Parts`
   gives the count; play part 0, fetch part i+1 while part i plays. 503 `{"error":"tts_unavailable"}` when
   there is no `GEMINI_API_KEY` or the voice fails; 404 `{"error":"not_found"}` for a wrong text or part.
@@ -86,8 +87,9 @@ docker-compose.yml
 - chatbot_connaissances (85 validated answers) and chatbot_sources (150 extracts) from MariaDB
 - data/cahier_text/*.md: OCR of 23 zone specifications (French). Each file starts with a header
   (zone, year, source PDF). Chunk by article / heading, keep zone + article + page in metadata,
-  and cite them in answers (e.g. "Cahier des charges Ras El Marj 2022, art. 7-2").
-- OCR can misread symbols (m3 -> m°). Quote the article and point to the source for numbers from these texts.
+  (for search and logs). Answers do NOT cite sources or articles: investors want the answer (team decision);
+  the chat shows no Sources block (the final event still carries `sources`).
+- OCR can misread symbols (m3 -> m°). Check numbers from these texts; give a [[PDF:...]] tag when the document helps.
 
 ## How to work
 - Build in layers. Layer 1 (tonight): fake /chat + fake map endpoints first, then real DB tools,

@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
-from agent.speech import speech_parts, spoken_text, voice_direction
+from agent.speech import speech_parts, spoken_text
 from app.chatlog import PROVIDER
 from app.config import REPO_ROOT, get_settings
 from tools.db import engine
@@ -62,12 +62,13 @@ async def _ask(client: httpx.AsyncClient, model: str, body: dict, key: str) -> d
     return r.json()["candidates"][0]["content"]["parts"][0]["inlineData"]
 
 
-async def synthesize(spoken: str, direction: str) -> bytes:
-    """WAV audio for `spoken`, read the way `direction` says. Tries each model of TTS_MODELS in
+async def synthesize(spoken: str) -> bytes:
+    """WAV audio for `spoken`. Only the text is sent: the Gemini TTS models read any instruction
+    line aloud (tested), so there is no style prompt. Tries each model of TTS_MODELS in
     turn (out of quota, busy). Raises if all fail."""
     s = get_settings()
     body = {
-        "contents": [{"parts": [{"text": f"{direction}\n{spoken}"}]}],
+        "contents": [{"parts": [{"text": spoken}]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": s.tts_voice}}},
@@ -114,17 +115,17 @@ async def tts(body: TtsIn) -> Response:
         return _error(404, "not_found")
 
     answer, lang = row
-    parts, direction = speech_parts(spoken_text(answer, lang)), voice_direction(answer, lang)
+    parts = speech_parts(spoken_text(answer, lang))
     if body.part >= len(parts) or not parts[body.part]:
         return _error(404, "not_found")
     spoken = parts[body.part]
-    key = hashlib.sha1(f"{s.tts_voice}|{direction}|{spoken}".encode()).hexdigest()
+    key = hashlib.sha1(f"{s.tts_voice}|{spoken}".encode()).hexdigest()
     path = CACHE_DIR / f"{key}.wav"
     if path.is_file():
         audio = path.read_bytes()
     else:
         try:
-            audio = await synthesize(spoken, direction)
+            audio = await synthesize(spoken)
         except Exception:
             log.exception("tts: synthesis failed")
             return _error(503, "tts_unavailable")

@@ -1,4 +1,4 @@
-from agent.speech import is_arabizi, spoken_text, tunisian_number, voice_direction
+from agent.speech import is_arabizi, spoken_text, tunisian_number
 
 
 def test_tunisian_numbers():
@@ -44,12 +44,11 @@ def test_other_languages_keep_digits_and_lose_markdown():
     assert s == "Prix : 38 DT/m² à EL HANCHA, voir la fiche."
 
 
-def test_arabizi_is_detected_and_directed():
+def test_arabizi_is_detected():
     a = "Famma 34 9at3a f El Hancha, soum el metre 38 dinar."
     assert is_arabizi(a, "tn")
-    assert "arabizi" in voice_direction(a, "tn")
     assert "34" in spoken_text(a, "tn")  # the voice reads digits itself in arabizi
-    assert "Tunisian Derja" in voice_direction("فمّا مقاسم", "tn")
+    assert not is_arabizi("فمّا مقاسم", "tn")
     assert not is_arabizi("Bonjour", "fr")
 
 
@@ -62,7 +61,7 @@ def test_speech_parts_start_short_and_keep_every_sentence():
     from agent.speech import speech_parts
     text = "جملة أولى قصيرة. " + " ".join(f"جملة رقم {i} فيها شوية كلام زايد باش تطول." for i in range(30))
     parts = speech_parts(text)
-    assert 2 <= len(parts) <= 5
+    assert 2 <= len(parts) <= 3
     assert len(parts[0]) <= 160
     assert " ".join(parts).split() == text.split()  # nothing lost or added
     assert speech_parts("Une seule phrase.") == ["Une seule phrase."]

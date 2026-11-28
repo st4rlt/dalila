@@ -10,8 +10,8 @@ ANSWER = "في [[ZONE:12:الحنشة]] فمّا 34 مقسم، والسوم 38 �
 def _setup(monkeypatch, tmp_path, fail=False):
     calls = []
 
-    async def fake_synthesize(spoken, direction):
-        calls.append((spoken, direction))
+    async def fake_synthesize(spoken):
+        calls.append(spoken)
         if fail:
             raise RuntimeError("quota")
         return b"RIFF-fake-wav"
@@ -31,8 +31,9 @@ def test_reads_the_logged_answer_and_caches_it(monkeypatch, tmp_path):
         assert r.status_code == 200 and r.headers["content-type"] == "audio/wav"
         assert r.content == b"RIFF-fake-wav"
     assert len(calls) == 1  # second time from the cache
-    spoken, direction = calls[0]
-    assert "[[" not in spoken and "أربعة وتلاثين" in spoken and "Tunisian Derja" in direction
+    spoken = calls[0]
+    assert "[[" not in spoken and "أربعة وتلاثين" in spoken
+    assert "Read" not in spoken and "Tunisian" not in spoken  # only the answer is spoken
 
 
 def test_needs_the_same_answer_text(monkeypatch, tmp_path):
@@ -79,5 +80,5 @@ def test_model_out_of_quota_falls_back_to_the_next(monkeypatch):
         return {"data": "UklGRg==", "mimeType": "audio/wav"}  # "RIFF"
 
     monkeypatch.setattr(tts, "_ask", fake_ask)
-    assert asyncio.run(tts.synthesize("x", "y")) == b"RIFF"
+    assert asyncio.run(tts.synthesize("x")) == b"RIFF"
     assert tried == ["main-tts", "lite-tts"]
