@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { useAuth } from "@/lib/auth";
 import { Icon } from "@/components/ui/Icons";
 import { useT } from "@/lib/i18n";
+import { TTS_AVAILABLE, restoreAutoRead, speak, stopSpeaking, useSpeech } from "@/lib/tts";
 import ChatHistory from "./ChatHistory";
 import Composer from "./Composer";
 import MessageBubble from "./MessageBubble";
@@ -37,6 +38,23 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages.length, last?.text, last?.status]);
+
+  // Voice: a new question stops Dalila talking; with auto-read on, she reads each new answer
+  // this panel saw arriving (never old answers reopened from the history).
+  const autoRead = useSpeech((s) => s.autoRead);
+  const setAutoRead = useSpeech((s) => s.setAutoRead);
+  const arriving = useRef(new Set<string>());
+  useEffect(restoreAutoRead, []);
+  useEffect(() => {
+    if (busy) stopSpeaking();
+  }, [busy]);
+  useEffect(() => {
+    if (!last || last.role !== "assistant") return;
+    if (last.status === "pending" || last.status === "streaming") arriving.current.add(last.id);
+    else if (last.status === "done" && arriving.current.delete(last.id) && autoRead && last.origin === "live" && last.logId) {
+      speak(last.id, last.logId, last.text);
+    }
+  }, [last, autoRead]);
 
   // "Réessayer" resends the user question that preceded a failed answer.
   const retryFor = (i: number) => {
@@ -70,6 +88,21 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
           </h2>
           <p className="truncate text-[12px] text-ink-muted">{t("chat.subtitle")}</p>
         </div>
+        {TTS_AVAILABLE && !demo && (
+          <button
+            type="button"
+            onClick={() => setAutoRead(!autoRead)}
+            aria-pressed={autoRead}
+            title={autoRead ? t("tts.autoOn") : t("tts.autoOff")}
+            aria-label={autoRead ? t("tts.autoOn") : t("tts.autoOff")}
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center rounded-md px-2 hover:bg-subtle hover:text-ink",
+              autoRead ? "bg-brand-50 text-brand-700" : "text-ink-muted",
+            )}
+          >
+            <Icon name={autoRead ? "speaker" : "speakerOff"} size={17} />
+          </button>
+        )}
         {user && (
           <button
             type="button"
@@ -89,6 +122,7 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
           <button
             type="button"
             onClick={() => {
+              stopSpeaking();
               reset();
               setHistoryOpen(false);
             }}

@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     admin_token: str = ""  # if set, /admin/* needs header X-Admin-Token
     auth_secret: str = ""  # signs login tokens; empty = random per run (users must log in again after a restart)
 
+    # Voice (Gemini TTS). Empty key = no voice (the speaker button stays hidden).
+    gemini_api_key: str = ""
+    tts_model: str = "gemini-3.8-flash-tts"
+    tts_voice: str = "Fola"
+    tts_timeout: float = 60.0
+
     @property
     def db_url(self) -> str:
         return (

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { useMapStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
+import { useSpeech } from "@/lib/tts";
 import ChatPanel from "./ChatPanel";
 import DalilaReaction, { useDalilaReaction } from "./DalilaReaction";
 
@@ -18,6 +19,7 @@ export default function ChatLauncher() {
   const setPanel = useMapStore((s) => s.setPanel);
   const [greeting, setGreeting] = useState(false);
   const reaction = useDalilaReaction();
+  const speaking = useSpeech((s) => s.speaking);
   const windowRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(open);
@@ -137,6 +139,7 @@ export default function ChatLauncher() {
           // Glass rim around a solid (opaque) head
           "dz-bubble dz-glass-light fixed bottom-6 end-6 z-[1600] h-[72px] w-[72px] rounded-full p-[6px]",
           reaction.visible && "dz-bubble-notice",
+          speaking && "dz-speaking",
           open && "max-lg:hidden", // on phone the window is full screen and has its own close button
         )}
       >

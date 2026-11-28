@@ -44,6 +44,11 @@ docker-compose.yml
 - `GET /zones` -> `[{id, name_fr, name_ar, governorate, lat, lng, price_m2}]`
 - `GET /zones/{id}`, `GET /zones/{id}/lots` -> `[{id, num, surface, status, coordinates}]`
 - `POST /feedback {log_id, useful}`, `GET /admin/unanswered`, `GET /admin/scores`
+- Voice: `POST /tts {log_id, message, part?}` -> `audio/wav` (Gemini TTS, voice in `.env`). `message` must be
+  the answer's exact text (checked against `chatbot_logs`). Long answers come in parts: header `X-Parts`
+  gives the count; play part 0, fetch part i+1 while part i plays. 503 `{"error":"tts_unavailable"}` when
+  there is no `GEMINI_API_KEY` or the voice fails; 404 `{"error":"not_found"}` for a wrong text or part.
+  Audio is cached in `tts_cache/` (gitignored). Code: `app/tts.py`, `agent/speech.py`, `frontend/lib/tts.ts`.
 - Accounts (optional): `POST /auth/register {name, email, password}`, `POST /auth/login {email, password}`
   -> `{token, user}`; `GET /auth/me`. With `Authorization: Bearer <token>`, `/chat` also takes `session_id`,
   saves the conversation and returns `session_id` in the final event; `GET /chat/sessions`,

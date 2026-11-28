@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { TypingDots } from "@/components/ui/Spinner";
+import { Icon } from "@/components/ui/Icons";
+import Spinner, { TypingDots } from "@/components/ui/Spinner";
+import { TTS_AVAILABLE, speak, stopSpeaking, useSpeech } from "@/lib/tts";
 import { errorText } from "@/lib/chat/useChat";
 import { useT } from "@/lib/i18n";
 import type { ChatMessage } from "@/lib/chat/types";
@@ -76,11 +78,37 @@ export default function MessageBubble({
         )}
 
         {done && live && <Sources sources={message.sources ?? []} />}
+        {done && live && message.logId && TTS_AVAILABLE && <SpeakButton id={message.id} logId={message.logId} text={message.text} />}
         {done && origin === "demo" && (
           <p className="mt-2 text-[11px] text-ink-muted">{t("chat.demoAnswer")}</p>
         )}
       </div>
     </div>
+  );
+}
+
+/** Dalila reads this answer aloud (Gemini voice, Tunisian when the answer is in Tunisian). */
+function SpeakButton({ id, logId, text }: { id: string; logId: number; text: string }) {
+  const { t } = useT();
+  const playing = useSpeech((s) => s.playingId === id);
+  const loading = useSpeech((s) => s.loadingId === id);
+  const failed = useSpeech((s) => s.failedId === id);
+  const label = failed ? t("tts.error") : loading ? t("tts.loading") : playing ? t("tts.stop") : t("tts.listen");
+  return (
+    <button
+      type="button"
+      onClick={() => (playing ? stopSpeaking() : speak(id, logId, text))}
+      aria-pressed={playing}
+      title={label}
+      className={cn(
+        "mt-2 inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[12px] font-medium transition-colors",
+        playing ? "border-brand-500 bg-brand-50 text-brand-800" : "border-line text-ink-muted hover:border-brand-500 hover:text-brand-700",
+        failed && "border-danger/30 text-danger",
+      )}
+    >
+      {loading ? <Spinner size="sm" /> : <Icon name={failed ? "speakerOff" : playing ? "stop" : "speaker"} size={15} />}
+      <span>{label}</span>
+    </button>
   );
 }
 

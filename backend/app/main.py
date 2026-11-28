@@ -20,6 +20,7 @@ from app.chatlog import log_chat
 from app.config import REPO_ROOT, get_settings
 from app.map_routes import router as map_router
 from app.schemas import ChatFinal, ChatIn
+from app.tts import router as tts_router
 from tools.db import CAHIER_DIR
 from tools.knowledge import warm_up
 
@@ -31,10 +32,12 @@ app.add_middleware(
     allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Parts"],  # /tts: how many audio parts an answer has
 )
 app.include_router(map_router)
 app.include_router(admin_router)
 app.include_router(auth_router)
+app.include_router(tts_router)
 if CAHIER_DIR.is_dir():  # scanned PDFs are local only (not in Git)
     app.mount("/files/cahier_charges", StaticFiles(directory=CAHIER_DIR), name="cahier_charges")
 DOCUMENTS_DIR = REPO_ROOT / "data" / "documents"  # AFI PDFs in Git: acquisition form, investment law, AFI Mag

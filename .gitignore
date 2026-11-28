@@ -11,3 +11,5 @@ chroma_db/
 search_index/
 *.db
 backend/tests/last_scores.json
+tts_cache/
+tts_samples/
