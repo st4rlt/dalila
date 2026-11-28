@@ -250,9 +250,13 @@ def search_lots(gouv_id: Optional[int] = None, zone_id: Optional[int] = None,
                              COUNT(*) AS available, MIN(l.LOT_SUP_LOTIS) AS min_s, MAX(l.LOT_SUP_LOTIS) AS max_s
                       {base} GROUP BY z.code_zone, z.zone_libelle_francais, z.gouv_id, z.prixunitaire
                       ORDER BY available DESC LIMIT 10""", **params)
-    lots = _rows(f"""SELECT l.LOT_ID, l.LOT_NUM, l.LOT_SUP_LOTIS, z.code_zone, z.zone_libelle_francais,
-                            z.prixunitaire
-                     {base} ORDER BY l.LOT_SUP_LOTIS LIMIT :lim""", lim=max(1, min(limit, 20)), **params)
+    # smallest lot of each zone first, then the second of each... so every zone in the summary has a named lot
+    lots = _rows(f"""SELECT * FROM (
+                         SELECT l.LOT_ID, l.LOT_NUM, l.LOT_SUP_LOTIS, z.code_zone, z.zone_libelle_francais,
+                                z.prixunitaire,
+                                ROW_NUMBER() OVER (PARTITION BY z.code_zone ORDER BY l.LOT_SUP_LOTIS) AS rn
+                         {base}) t
+                     ORDER BY rn, LOT_SUP_LOTIS LIMIT :lim""", lim=max(1, min(limit, 20)), **params)
     return {
         "total_available": sum(int(z["available"]) for z in zones),
         "zones": [
@@ -270,7 +274,7 @@ def search_lots(gouv_id: Optional[int] = None, zone_id: Optional[int] = None,
         "lots": [
             {
                 "lot_id": r["LOT_ID"],
-                "num": (r["LOT_NUM"] or "").strip(),
+                "lot_num": (r["LOT_NUM"] or "").strip(),  # the lot's name ("D250"), not a surface
                 "surface_m2": _surface(r["LOT_SUP_LOTIS"]),
                 "zone_id": r["code_zone"],
                 "zone": (r["zone_libelle_francais"] or "").strip(),
