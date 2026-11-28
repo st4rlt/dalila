@@ -44,6 +44,11 @@ docker-compose.yml
 - `GET /zones` -> `[{id, name_fr, name_ar, governorate, lat, lng, price_m2}]`
 - `GET /zones/{id}`, `GET /zones/{id}/lots` -> `[{id, num, surface, status, coordinates}]`
 - `POST /feedback {log_id, useful}`, `GET /admin/unanswered`, `GET /admin/scores`
+- Accounts (optional): `POST /auth/register {name, email, password}`, `POST /auth/login {email, password}`
+  -> `{token, user}`; `GET /auth/me`. With `Authorization: Bearer <token>`, `/chat` also takes `session_id`,
+  saves the conversation and returns `session_id` in the final event; `GET /chat/sessions`,
+  `GET|DELETE /chat/sessions/{id}`. Tables `dalila_users`, `dalila_chat_sessions`, `dalila_chat_messages`
+  are created at startup. Set `AUTH_SECRET` in `.env` (else logins are lost on restart).
 
 ## Hard rules
 - Every number shown to a user (price, surface, count) must come from a tool result. Never from the model.
