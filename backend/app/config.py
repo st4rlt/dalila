@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     tts_model: str = "gemini-3.8-flash-tts"
     tts_voice: str = "Fola"
     tts_timeout: float = 60.0
+    # Listening (the visitor speaks): Gemini writes down the question.
+    # Fast "lite" models (2-4 s, Derja kept as spoken); the next one is tried if the first is busy.
+    stt_models: str = "gemini-3.1-flash-lite,gemini-3.5-flash-lite"
+    stt_timeout: float = 20.0
 
     @property
     def db_url(self) -> str:

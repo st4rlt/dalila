@@ -24,6 +24,7 @@ export const ICONS = {
   speaker: "M4 9h3l5-4v14l-5-4H4V9Zm12 .5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10",
   speakerOff: "M4 9h3l5-4v14l-5-4H4V9Zm12 1 5 5m0-5-5 5",
   stop: "M7 7h10v10H7V7Z",
+  mic: "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-7 9a7 7 0 0 0 14 0M12 19v3",
   // amenities
   plane: "M16 10h4a2 2 0 0 1 0 4h-4l-4 7H9l2-7H7l-2 2H2l2-4-2-4h3l2 2h4L9 3h3l4 7Z",
   port: "M12 9v12m-8-8a8 8 0 0 0 16 0m1 0h-2M5 13H3m9-4a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",

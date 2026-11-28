@@ -49,6 +49,11 @@ docker-compose.yml
   gives the count; play part 0, fetch part i+1 while part i plays. 503 `{"error":"tts_unavailable"}` when
   there is no `GEMINI_API_KEY` or the voice fails; 404 `{"error":"not_found"}` for a wrong text or part.
   Audio is cached in `tts_cache/` (gitignored). Code: `app/tts.py`, `agent/speech.py`, `frontend/lib/tts.ts`.
+- Listening: `POST /stt` multipart `{audio (webm/ogg/mp4/wav, <= 3 MB), lang?}` -> `{text}` (<= 500 chars), written
+  in the speaker's language and script (Derja stays Derja). Gemini lite models from `STT_MODELS`, next one tried
+  if busy. Errors `{"error": ...}`: 400 empty, 413 too_long, 415 bad_audio, 422 no_speech, 503 stt_unavailable.
+  The frontend sends the text as a normal `/chat` question; a spoken question gets a spoken answer.
+  Code: `app/stt.py`, `frontend/lib/stt.ts`, mic button in `Composer.tsx`.
 - Accounts (optional): `POST /auth/register {name, email, password}`, `POST /auth/login {email, password}`
   -> `{token, user}`; `GET /auth/me`. With `Authorization: Bearer <token>`, `/chat` also takes `session_id`,
   saves the conversation and returns `session_id` in the final event; `GET /chat/sessions`,

@@ -20,6 +20,7 @@ from app.chatlog import log_chat
 from app.config import REPO_ROOT, get_settings
 from app.map_routes import router as map_router
 from app.schemas import ChatFinal, ChatIn
+from app.stt import router as stt_router
 from app.tts import router as tts_router
 from tools.db import CAHIER_DIR
 from tools.knowledge import warm_up
@@ -38,6 +39,7 @@ app.include_router(map_router)
 app.include_router(admin_router)
 app.include_router(auth_router)
 app.include_router(tts_router)
+app.include_router(stt_router)
 if CAHIER_DIR.is_dir():  # scanned PDFs are local only (not in Git)
     app.mount("/files/cahier_charges", StaticFiles(directory=CAHIER_DIR), name="cahier_charges")
 DOCUMENTS_DIR = REPO_ROOT / "data" / "documents"  # AFI PDFs in Git: acquisition form, investment law, AFI Mag

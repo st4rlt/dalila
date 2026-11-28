@@ -4,6 +4,7 @@ uvicorn[standard]>=0.30
 sse-starlette>=2.1
 pydantic-settings>=2.4
 httpx>=0.27  # Gemini TTS calls
+python-multipart>=0.0.9  # POST /stt audio upload
 
 # Agent
 langgraph>=0.2

@@ -44,6 +44,16 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
   const autoRead = useSpeech((s) => s.autoRead);
   const setAutoRead = useSpeech((s) => s.setAutoRead);
   const arriving = useRef(new Set<string>());
+  // A question asked by voice is answered by voice, even with auto-read off (a spoken conversation).
+  const voiceTurn = useRef(false);
+  const sendTyped = (text: string) => {
+    voiceTurn.current = false;
+    send(text);
+  };
+  const sendSpoken = (text: string) => {
+    voiceTurn.current = true;
+    send(text);
+  };
   useEffect(restoreAutoRead, []);
   useEffect(() => {
     if (busy) stopSpeaking();
@@ -51,8 +61,12 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
   useEffect(() => {
     if (!last || last.role !== "assistant") return;
     if (last.status === "pending" || last.status === "streaming") arriving.current.add(last.id);
-    else if (last.status === "done" && arriving.current.delete(last.id) && autoRead && last.origin === "live" && last.logId) {
-      speak(last.id, last.logId, last.text);
+    else if (arriving.current.delete(last.id)) {
+      const spoken = voiceTurn.current;
+      voiceTurn.current = false;
+      if (last.status === "done" && (autoRead || spoken) && last.origin === "live" && last.logId) {
+        speak(last.id, last.logId, last.text);
+      }
     }
   }, [last, autoRead]);
 
@@ -177,7 +191,7 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
       </div>
 
       <SelectionContext onAsk={send} busy={busy} />
-      <Composer onSend={send} busy={busy} />
+      <Composer onSend={sendTyped} onVoice={sendSpoken} busy={busy} />
     </div>
   );
 }
