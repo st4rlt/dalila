@@ -32,9 +32,10 @@ export const NO_SURFACE_COLOR = "#fffdf8";
 
 // Lot availability (backend rule, PROGRESS.md "Lot status rule"). Only these three values exist.
 export const STATUS_STYLE: Record<LotStatus, { label: string; fill: string; text: string; soft: string }> = {
-  available: { label: "Disponible", fill: "#2f8a57", text: "#276a43", soft: "#e3efe6" },
-  auction: { label: "Aux enchères", fill: "#c98f2c", text: "#85570f", soft: "#f7ecd6" },
-  unavailable: { label: "Non disponible", fill: "#bdb6a8", text: "#56605b", soft: "#eeeae0" },
+  // Green = available, red = not available (amber only for the rare auctions)
+  available: { label: "Disponible", fill: "#22a35a", text: "#1d7a45", soft: "#e2f3e8" },
+  auction: { label: "Aux enchères", fill: "#e0a100", text: "#85570f", soft: "#f7ecd6" },
+  unavailable: { label: "Non disponible", fill: "#d9463b", text: "#a3322a", soft: "#fbe6e3" },
 };
 /** Lot with no status in the data: shown neutral, never as available. */
 export const UNKNOWN_STATUS = { label: "Statut non renseigné", fill: "#fffdf8", text: "#56605b", soft: "#f5f2eb" };

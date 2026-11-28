@@ -12,6 +12,7 @@ import { USE_MOCK } from "@/lib/config";
 import { useAfiContact } from "@/lib/afiContact";
 import type { Lot, ZoneDetail, ZoneId, ZoneSummary } from "@/lib/types";
 import Spinner from "@/components/ui/Spinner";
+import { Icon, type IconName, amenityIcon } from "@/components/ui/Icons";
 import { type SurfaceStats, STATUS_STYLE, fmt, formatArea, naturalCompare, normalize, statusStyle } from "./mapUtils";
 
 type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
@@ -153,30 +154,43 @@ function BrowseView({ mode, collapsed, onToggle, zones, zonesWithLots, hoveredZo
         <>
           <div className="flex shrink-0 flex-wrap items-center gap-2 px-5 pt-3">
             {governorates.length > 0 && (
-              <select
-                value={gouv}
-                onChange={(e) => setGouv(e.target.value)}
-                aria-label="Gouvernorat"
+              <label
                 className={cn(
-                  "h-8 max-w-[11rem] rounded-md border bg-surface px-2 text-[13px] text-ink focus:border-brand-600 focus:outline-none",
-                  gouv ? "border-brand-600" : "border-line",
+                  "relative inline-flex h-9 items-center gap-1.5 rounded-full border pl-3 pr-2 text-[13px] font-medium transition-colors",
+                  gouv ? "border-brand-700 bg-brand-700 text-white" : "border-line bg-surface text-ink hover:border-ink-faint",
                 )}
               >
-                <option value="">Tous les gouvernorats</option>
-                {governorates.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </select>
+                <Icon name="pin" size={15} />
+                <select
+                  value={gouv}
+                  onChange={(e) => setGouv(e.target.value)}
+                  aria-label="Gouvernorat"
+                  className="max-w-[9.5rem] cursor-pointer appearance-none bg-transparent pr-4 focus:outline-none [&>option]:text-ink"
+                >
+                  <option value="">Gouvernorat</option>
+                  {governorates.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+                <span className="pointer-events-none absolute right-2.5 text-[10px] opacity-70" aria-hidden>
+                  ▼
+                </span>
+              </label>
             )}
-            <Toggle active={priced} onClick={() => setPriced((v) => !v)}>
+            <Toggle active={priced} onClick={() => setPriced((v) => !v)} icon="tag">
               Prix publié
             </Toggle>
             {zonesWithLots && (
-              <Toggle active={withPlan} onClick={() => setWithPlan((v) => !v)}>
+              <Toggle active={withPlan} onClick={() => setWithPlan((v) => !v)} icon="grid">
                 Plan des lots
               </Toggle>
+            )}
+            {active && (
+              <button type="button" onClick={clearAll} className="inline-flex h-9 items-center gap-1 px-1 text-[12px] font-medium text-ink-muted hover:text-ink">
+                <Icon name="x" size={13} /> Effacer
+              </button>
             )}
           </div>
 
@@ -359,8 +373,11 @@ function ZoneView(props: ZonePanelProps & { zone: ZoneSummary }) {
             {d && d.amenities.length > 0 ? (
               <ul className="space-y-2">
                 {d.amenities.map((a, i) => (
-                  <li key={i} className="flex items-baseline justify-between gap-3 text-[13px]">
-                    <span className="min-w-0">
+                  <li key={i} className="flex items-center justify-between gap-3 text-[13px]">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
+                        <Icon name={amenityIcon(a.kind_fr)} size={15} />
+                      </span>
                       <span className="font-medium text-ink">{a.kind_fr ?? a.label_fr ?? "Équipement"}</span>
                       {a.kind_fr && a.label_fr && <span className="text-ink-muted"> · {a.label_fr}</span>}
                     </span>
@@ -524,17 +541,24 @@ function LotList({
   onRetryLots,
 }: ZonePanelProps & { data: Lot[] }) {
   const [query, setQuery] = useState("");
-  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [status, setStatus] = useState<"all" | "available" | "unavailable">("all");
   const [sort, setSort] = useState<"num" | "surface">("num");
   const listRef = useRef<HTMLUListElement>(null);
-  const available = useMemo(() => data.filter((l) => l.status === "available").length, [data]);
+  const counts = useMemo(
+    () => ({
+      all: data.length,
+      available: data.filter((l) => l.status === "available").length,
+      unavailable: data.filter((l) => l.status === "unavailable").length,
+    }),
+    [data],
+  );
 
   const list = useMemo(() => {
     const q = normalize(query);
-    const out = data.filter((l) => (!q || normalize(l.num).includes(q)) && (!onlyAvailable || l.status === "available"));
+    const out = data.filter((l) => (!q || normalize(l.num).includes(q)) && (status === "all" || l.status === status));
     out.sort((a, b) => (sort === "surface" ? (b.surface ?? -1) - (a.surface ?? -1) || naturalCompare(a.num, b.num) : naturalCompare(a.num, b.num)));
     return out;
-  }, [data, query, onlyAvailable, sort]);
+  }, [data, query, status, sort]);
 
   // A lot clicked on the map (or chosen in the chat) scrolls into view in the list.
   useEffect(() => {
@@ -566,17 +590,18 @@ function LotList({
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        {available > 0 && (
-          <Toggle active={onlyAvailable} onClick={() => setOnlyAvailable((v) => !v)}>
-            Disponibles ({fmt.format(available)})
-          </Toggle>
-        )}
-        <button type="button" onClick={() => setSort((s) => (s === "num" ? "surface" : "num"))} className="text-[12px] font-medium text-ink-muted hover:text-ink">
-          Tri : {sort === "num" ? "numéro" : "surface"}
+        <StatusSwitch value={status} onChange={setStatus} counts={counts} />
+        <button
+          type="button"
+          onClick={() => setSort((s) => (s === "num" ? "surface" : "num"))}
+          title="Changer le tri"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-[12.5px] font-medium text-ink-muted hover:border-ink-faint hover:text-ink"
+        >
+          <Icon name="sort" size={14} /> {sort === "num" ? "N°" : "Surface"}
         </button>
         {data.length > 8 && (
-          <div className="ml-auto w-28">
-            <SearchField value={query} onChange={setQuery} placeholder="N° de lot" small />
+          <div className="w-full">
+            <SearchField value={query} onChange={setQuery} placeholder="Chercher un n° de lot" small />
           </div>
         )}
       </div>
@@ -745,19 +770,58 @@ function SearchField({
   );
 }
 
-function Toggle({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+function Toggle({ active, onClick, children, icon }: { active: boolean; onClick: () => void; children: ReactNode; icon?: IconName }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "h-8 rounded-md border px-2.5 text-[13px] font-medium transition-colors",
-        active ? "border-brand-700 bg-brand-700 text-white" : "border-line text-ink hover:border-ink-faint",
+        "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors",
+        active ? "border-brand-700 bg-brand-700 text-white" : "border-line bg-surface text-ink hover:border-ink-faint",
       )}
     >
+      {active ? <Icon name="check" size={15} /> : icon && <Icon name={icon} size={15} />}
       {children}
     </button>
+  );
+}
+
+/** All / available / not available: one tap, colors match the map. */
+function StatusSwitch({
+  value,
+  onChange,
+  counts,
+}: {
+  value: "all" | "available" | "unavailable";
+  onChange: (v: "all" | "available" | "unavailable") => void;
+  counts: { all: number; available: number; unavailable: number };
+}) {
+  const items = [
+    { k: "all" as const, label: "Tous", dot: null },
+    { k: "available" as const, label: "Disponibles", dot: STATUS_STYLE.available.fill },
+    { k: "unavailable" as const, label: "Non dispo.", dot: STATUS_STYLE.unavailable.fill },
+  ];
+  return (
+    <div role="radiogroup" aria-label="Disponibilité" className="inline-flex rounded-full border border-line bg-canvas p-0.5">
+      {items.map((it) => (
+        <button
+          key={it.k}
+          type="button"
+          role="radio"
+          aria-checked={value === it.k}
+          onClick={() => onChange(it.k)}
+          className={cn(
+            "inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-medium transition-colors",
+            value === it.k ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink",
+          )}
+        >
+          {it.dot && <span className="h-2.5 w-2.5 rounded-full" style={{ background: it.dot }} />}
+          {it.label}
+          <span className="tabular-nums text-ink-faint">{fmt.format(counts[it.k])}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

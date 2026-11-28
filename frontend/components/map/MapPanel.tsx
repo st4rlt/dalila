@@ -232,6 +232,7 @@ export default function MapPanel() {
               surfaceBreaks={stats?.breaks ?? []}
               selectedZoneId={selectedZoneId}
               selectedLotId={selectedLotId}
+              amenities={detail?.state === "ready" ? detail.data.amenities : null}
               hoveredZoneId={hoveredZoneId}
               hoveredLotId={hoveredLotId}
               insets={insets}
@@ -338,7 +339,11 @@ function MapLegend({
       ) : (
         <>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full border-2 border-white bg-brand-700 ring-1 ring-brand-700/30" /> Zone industrielle
+            <svg width="11" height="14" viewBox="0 0 28 36" aria-hidden className="text-brand-700">
+              <path d="M14 1C7 1 1.5 6.4 1.5 13.2 1.5 22.6 14 35 14 35s12.5-12.4 12.5-21.8C26.5 6.4 21 1 14 1Z" fill="currentColor" />
+              <circle cx="14" cy="13" r="5" fill="#fff" />
+            </svg>{" "}
+            Zone industrielle
           </span>
           {withLots && (
             <span className="inline-flex items-center gap-1.5">

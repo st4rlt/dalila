@@ -9,8 +9,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GeoJSON, MapContainer, Marker, Pane, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import L, { type PathOptions } from "leaflet";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
-import type { Lot, LotStatus, ZoneId, ZoneSummary } from "@/lib/types";
+import type { Amenity, Lot, LotStatus, ZoneId, ZoneSummary } from "@/lib/types";
 import { fmt, formatArea, statusStyle, surfaceColor } from "./mapUtils";
+import { amenityIcon, amenityShort, iconHtml } from "@/components/ui/Icons";
 import { cn } from "@/lib/cn";
 
 const C = { brand: "#1f4d3f", ink: "#112c24", accent: "#9c5426", white: "#fffdf8" };
@@ -57,6 +58,8 @@ export interface LeafletMapProps {
   surfaceBreaks: number[];
   selectedZoneId: ZoneId | null;
   selectedLotId: number | string | null;
+  /** Access and utilities of the selected zone (shown as icons on the selected lot) */
+  amenities: Amenity[] | null;
   hoveredZoneId: ZoneId | null;
   hoveredLotId: number | string | null;
   insets: MapInsets;
@@ -165,6 +168,9 @@ export default function LeafletMap(props: LeafletMapProps) {
         </Pane>
 
         {lotFeatures && <LotLayer {...props} features={lotFeatures} />}
+        {lotFeatures && (
+          <SelectedLotHighlight features={lotFeatures} selectedLotId={props.selectedLotId} amenities={props.amenities} />
+        )}
         <ZoneLayer {...props} hasLotShapes={!!lotFeatures} />
 
         <BasemapMarker basemap={props.basemap} />
@@ -204,8 +210,9 @@ function DuotoneFilter() {
 /* Zones: markers + clusters                                                                   */
 /* ----------------------------------------------------------------------------------------- */
 
-const FACTORY_SVG =
-  '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M3 21V10l5 3V10l5 3V10l5 3V4h3v17H3Z"/></svg>';
+// A classic map pin: everyone reads it as "a place you can click"
+const PIN_SVG =
+  '<svg viewBox="0 0 28 36" aria-hidden="true"><path d="M14 1C7 1 1.5 6.4 1.5 13.2 1.5 22.6 14 35 14 35s12.5-12.4 12.5-21.8C26.5 6.4 21 1 14 1Z" fill="currentColor" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="5" fill="#fff"/></svg>';
 
 const iconCache = new Map<string, L.DivIcon>();
 function cachedIcon(key: string, make: () => L.DivIcon): L.DivIcon {
@@ -221,9 +228,9 @@ function zoneIcon(state: "idle" | "hover" | "selected", hasLots: boolean): L.Div
   return cachedIcon(`z:${state}:${hasLots}`, () =>
     L.divIcon({
       className: "dz-wrap",
-      html: `<div class="dz-pin dz-${state}">${FACTORY_SVG}${hasLots ? '<span class="dz-dot"></span>' : ""}</div>`,
-      iconSize: [30, 30],
-      iconAnchor: [15, 15],
+      html: `<div class="dz-pin dz-${state}">${PIN_SVG}${hasLots ? '<span class="dz-dot"></span>' : ""}</div>`,
+      iconSize: [28, 36],
+      iconAnchor: [14, 35], // the tip of the pin is on the zone
     }),
   );
 }
@@ -313,7 +320,7 @@ function ZoneLayer({
               }}
               title={z.name_fr || z.name_ar || undefined}
             >
-              <Tooltip direction="top" offset={[0, -14]} className="dalila-tip">
+              <Tooltip direction="top" offset={[0, -34]} className="dalila-tip">
                 <ZoneTip zone={z} />
               </Tooltip>
             </Marker>
@@ -521,6 +528,80 @@ function LotLayer({
       onEachFeature={onEach}
       bubblingMouseEvents={false}
     />
+  );
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* Selected lot: moving outline + a card with its name, status and the zone's key amenities   */
+/* ----------------------------------------------------------------------------------------- */
+
+// Most useful for an investor first; at most 6 badges on the map.
+const AMENITY_ORDER = ["Autoroute", "Gaz", "Réseau", "Électricité", "Eau", "Port", "Aéroport", "Gare"];
+
+function keyAmenities(amenities: Amenity[] | null): Amenity[] {
+  if (!amenities) return [];
+  const rank = (a: Amenity) => AMENITY_ORDER.findIndex((k) => (a.kind_fr ?? "").startsWith(k));
+  return amenities
+    .filter((a) => rank(a) >= 0 && a.value)
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, 6);
+}
+
+function lotCardIcon(p: LotProps, amenities: Amenity[] | null): L.DivIcon {
+  const st = statusStyle(p.status);
+  const chips = keyAmenities(amenities)
+    .map(
+      (a) =>
+        `<span class="dz-chip" title="${escapeHtml(a.kind_fr ?? "")}${a.label_fr ? ` · ${escapeHtml(a.label_fr)}` : ""}">${iconHtml(
+          amenityIcon(a.kind_fr),
+          13,
+        )}<span>${escapeHtml(amenityShort(a.kind_fr))}</span><b>${escapeHtml(a.value ?? "")}</b></span>`,
+    )
+    .join("");
+  return L.divIcon({
+    className: "dz-wrap",
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+    html: `<div class="dz-lotcard">
+      <div class="dz-lotcard-head"><span class="dz-lotcard-mark">${iconHtml("pin", 14)}</span>${
+        p.num ? `Lot ${escapeHtml(p.num)}` : "Lot"
+      }</div>
+      <div class="dz-lotcard-sub">${p.surface != null ? `${formatArea(p.surface)} · ` : ""}<span style="color:${st.text}"><i style="background:${st.fill}"></i>${st.label}</span></div>
+      ${chips ? `<div class="dz-lotcard-chips">${chips}</div>` : ""}
+    </div>`,
+  });
+}
+
+function SelectedLotHighlight({
+  features,
+  selectedLotId,
+  amenities,
+}: {
+  features: FeatureCollection<Geometry, LotProps>;
+  selectedLotId: number | string | null;
+  amenities: Amenity[] | null;
+}) {
+  const f = useMemo(
+    () => (selectedLotId == null ? null : features.features.find((x) => String(x.properties.id) === String(selectedLotId)) ?? null),
+    [features, selectedLotId],
+  );
+  const top = useMemo(() => {
+    if (!f) return null;
+    const b = L.geoJSON(f).getBounds();
+    return b.isValid() ? L.latLng(b.getNorth(), b.getCenter().lng) : null;
+  }, [f]);
+  if (!f || !top) return null;
+  const id = String(f.properties.id);
+  return (
+    <>
+      <GeoJSON
+        key={`glow-${id}`}
+        data={f}
+        interactive={false}
+        style={{ className: "dz-lot-glow", color: "#ffffff", weight: 3, opacity: 1, fill: false, dashArray: "8 6" }}
+      />
+      <Marker key={`card-${id}`} position={top} icon={lotCardIcon(f.properties, amenities)} interactive={false} zIndexOffset={2000} />
+    </>
   );
 }
 

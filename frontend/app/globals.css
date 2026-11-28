@@ -8,7 +8,7 @@
   the interface no longer repeats the logo blues everywhere.
   Text contrast on ivory: ink 13.9:1, ink-muted 5.8:1, brand-700 8.6:1, copper 5.1:1 (WCAG AA);
   ink-faint (3.4:1) is for secondary hints only, never for essential text.
-  Fonts are system fonts (nothing downloaded): Segoe UI / Helvetica / Arial; Arabic: Tajawal (local).
+  Font: Tajawal for Latin and Arabic (local files in public/fonts), system fonts as fallback.
 */
 @theme {
   /* Primary: forest green (actions, selection, links). Names kept ("brand") so existing classes follow. */
@@ -45,7 +45,7 @@
   --color-ink-muted: #56605b;
   --color-ink-faint: #858d88;
 
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", Helvetica, Tajawal, Arial, sans-serif;
+  --font-sans: Tajawal, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-arabic: Tajawal, "Segoe UI", Tahoma, Arial, sans-serif;
 
   /* Corner radii: small and consistent */
@@ -87,6 +87,32 @@
   unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
 }
 /* Bold Arabic text (600+) uses the 700 file */
+
+/* Tajawal, Latin letters too (same @fontsource/tajawal 5.3.0 package, OFL): one font for the whole app */
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/tajawal-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/tajawal-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/tajawal-latin-700-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 html,
 body {
@@ -209,43 +235,144 @@ body {
   padding: 4px 8px;
 }
 
-/* Zone marker: forest-green disc + factory glyph; small sage dot = the zone has a lot plan */
+/* Zone marker: a classic map pin (forest green); small sage dot = the zone has a lot plan */
 .dz-wrap {
   background: none;
   border: 0;
 }
 .dz-pin {
   position: relative;
-  display: grid;
-  place-items: center;
   width: 28px;
-  height: 28px;
-  border-radius: 9999px;
-  background: var(--color-brand-700);
-  color: #fff;
-  border: 2px solid #fffdf8;
-  box-shadow: 0 1px 4px rgb(29 38 34 / 0.35);
-  transition: transform 140ms ease, background-color 140ms ease;
+  height: 36px;
+  color: var(--color-brand-700);
+  filter: drop-shadow(0 1px 2px rgb(29 38 34 / 0.4));
+  transform-origin: 50% 100%;
+  transition: transform 140ms ease, color 140ms ease;
   cursor: pointer;
+}
+.dz-pin svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .dz-pin.dz-hover {
   transform: scale(1.15);
-  background: var(--color-brand-900);
+  color: var(--color-brand-900);
 }
-/* Selected zone: copper (the user's pick), with a calm ring */
+/* Selected zone: copper (the user's pick), with a calm ring on the ground */
 .dz-pin.dz-selected {
-  background: var(--color-accent);
-  transform: scale(1.2);
+  color: var(--color-accent);
+  transform: scale(1.25);
   cursor: default;
 }
 .dz-pin.dz-selected::after {
   content: "";
   position: absolute;
-  inset: -7px;
-  border-radius: 9999px;
+  left: 50%;
+  bottom: -5px;
+  width: 22px;
+  height: 9px;
+  margin-left: -11px;
+  border-radius: 50%;
   border: 2px solid var(--color-accent);
   opacity: 0.45;
   animation: dz-ring 2.2s ease-out infinite;
+}
+
+/* Selected lot: moving white outline + a card above it (name, status, key amenities) */
+@keyframes dz-dash {
+  to { stroke-dashoffset: -28; }
+}
+.dz-lot-glow {
+  animation: dz-dash 1.2s linear infinite;
+  filter: drop-shadow(0 0 3px rgb(156 84 38 / 0.9));
+}
+.dz-lotcard {
+  position: absolute;
+  left: 0;
+  bottom: 12px;
+  transform: translateX(-50%);
+  min-width: 150px;
+  width: max-content;
+  max-width: 320px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--color-surface);
+  border: 2px solid var(--color-accent);
+  box-shadow: var(--shadow-pop);
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  pointer-events: none;
+  animation: dz-card-kf 220ms ease-out;
+}
+@keyframes dz-card-kf {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.dz-lotcard::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: var(--color-surface);
+  border-right: 2px solid var(--color-accent);
+  border-bottom: 2px solid var(--color-accent);
+  transform: rotate(45deg);
+}
+.dz-lotcard-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.dz-lotcard-mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: var(--color-accent);
+  color: #fff;
+}
+.dz-lotcard-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+.dz-lotcard-sub i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 9999px;
+}
+.dz-lotcard-chips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 7px;
+}
+.dz-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: var(--color-brand-50);
+  color: var(--color-brand-800);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.dz-chip b {
+  margin-left: auto;
+  padding-left: 4px;
+  font-weight: 700;
 }
 @keyframes dz-ring {
   from { opacity: 0.6; transform: scale(0.8); }
@@ -355,7 +482,9 @@ body {
   .dz-reaction,
   .dz-greeting,
   .dz-chat-window,
-  .dz-chat-closed {
+  .dz-chat-closed,
+  .dz-lot-glow,
+  .dz-lotcard {
     animation: none;
     transition: none;
   }
