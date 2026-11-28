@@ -15,6 +15,7 @@ class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=500)
     history: list[HistoryItem] = Field(default_factory=list, max_length=20)
     lang: Optional[str] = None
+    session_id: Optional[str] = Field(default=None, max_length=32)  # logged-in users: saved conversation
 
 
 class Tag(BaseModel):
@@ -38,6 +39,7 @@ class ChatFinal(BaseModel):
     tags: list[Tag]
     sources: list[Source]
     log_id: Optional[int] = None
+    session_id: Optional[str] = None  # set when the user is logged in (conversation saved)
 
 
 # ---------- map ----------

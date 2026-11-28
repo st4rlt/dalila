@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:8000"  # used to build /files/... PDF links
     docs_base_url: str = ""  # optional host for zone_documents files we don't have locally
     admin_token: str = ""  # if set, /admin/* needs header X-Admin-Token
+    auth_secret: str = ""  # signs login tokens; empty = random per run (users must log in again after a restart)
 
     @property
     def db_url(self) -> str:

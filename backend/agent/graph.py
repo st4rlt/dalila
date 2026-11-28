@@ -31,6 +31,7 @@ class State(TypedDict):
     messages: Annotated[list[BaseMessage], add_messages]
     hints: str
     language_line: str
+    user_name: str  # logged-in user's name ("" = anonymous)
     allowed_texts: list[str]  # user messages + AFI contact: numbers the answer may repeat
     topic: str
     rounds: int
@@ -48,7 +49,7 @@ def guard_node(state: State) -> dict:
 
 def agent_node(state: State) -> dict:
     llm = get_llm(with_tools=True)
-    system = SystemMessage(system_prompt(state["hints"], state.get("language_line", "")))
+    system = SystemMessage(system_prompt(state["hints"], state.get("language_line", ""), state.get("user_name", "")))
     reply = llm.invoke([system] + state["messages"])
     return {"messages": [reply], "rounds": state.get("rounds", 0) + 1}
 
@@ -167,7 +168,8 @@ def sources_from(tool_msgs: list[ToolMessage]) -> list[Source]:
 # ---------- entry point ----------
 
 
-async def run_chat(message: str, history: list[dict], lang: Optional[str] = None) -> dict:
+async def run_chat(message: str, history: list[dict], lang: Optional[str] = None,
+                   user_name: Optional[str] = None) -> dict:
     """-> {message, lang, script, tags, sources, success}. Never raises."""
     detected_lang, script = detect(message, history)
     lang = lang or detected_lang
@@ -178,6 +180,7 @@ async def run_chat(message: str, history: list[dict], lang: Optional[str] = None
         state = await GRAPH.ainvoke(
             {"messages": to_messages(history, message), "hints": place_hints(message),
              "language_line": reply_instruction(lang, script), "allowed_texts": allowed,
+             "user_name": (user_name or "")[:80],
              "rounds": 0, "retried": False, "number_fail": False},
             config={"recursion_limit": 2 * MAX_TOOL_ROUNDS + 8},
         )

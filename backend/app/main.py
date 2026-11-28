@@ -3,9 +3,9 @@ import asyncio
 import json
 import logging
 import re
-from typing import AsyncIterator
+from typing import AsyncIterator, Optional
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -14,6 +14,8 @@ from sse_starlette.sse import EventSourceResponse
 
 from agent.graph import run_chat
 from app.admin_routes import router as admin_router
+from app.auth import create_tables, save_turn, user_from_header
+from app.auth import router as auth_router
 from app.chatlog import log_chat
 from app.config import REPO_ROOT, get_settings
 from app.map_routes import router as map_router
@@ -32,6 +34,7 @@ app.add_middleware(
 )
 app.include_router(map_router)
 app.include_router(admin_router)
+app.include_router(auth_router)
 if CAHIER_DIR.is_dir():  # scanned PDFs are local only (not in Git)
     app.mount("/files/cahier_charges", StaticFiles(directory=CAHIER_DIR), name="cahier_charges")
 DOCUMENTS_DIR = REPO_ROOT / "data" / "documents"  # AFI PDFs in Git: acquisition form, investment law, AFI Mag
@@ -42,6 +45,7 @@ if DOCUMENTS_DIR.is_dir():
 @app.on_event("startup")
 def _warm_up() -> None:
     warm_up()  # loads the e5 model + knowledge index in a background thread
+    create_tables()  # dalila_users / dalila_chat_sessions / dalila_chat_messages, if missing
 
 
 @app.exception_handler(RequestValidationError)
@@ -64,9 +68,10 @@ def health() -> dict:
 _CHUNK = re.compile(r"\[\[[^\]]*\]\]|\S+\s*|\s+")  # never split a tag across two tokens
 
 
-async def _stream(body: ChatIn) -> AsyncIterator[dict]:
+async def _stream(body: ChatIn, authorization: Optional[str]) -> AsyncIterator[dict]:
     history = [h.model_dump() for h in body.history]
-    result = await run_chat(body.message, history, body.lang)
+    user = await asyncio.to_thread(user_from_header, authorization)
+    result = await run_chat(body.message, history, body.lang, user_name=user["name"] if user else None)
     log_id = await asyncio.to_thread(log_chat, body.message, result["message"], result["lang"], result["success"])
     # The full answer is ready (so the number guard can check it); stream it in small chunks.
     for piece in _CHUNK.findall(result["message"]):
@@ -74,9 +79,12 @@ async def _stream(body: ChatIn) -> AsyncIterator[dict]:
         await asyncio.sleep(0.015)
     final = ChatFinal(message=result["message"], lang=result["lang"], script=result["script"],
                       tags=result["tags"], sources=result["sources"], log_id=log_id)
+    if user:
+        final.session_id = await asyncio.to_thread(save_turn, user["id"], body.session_id, body.message,
+                                                   final.model_dump(mode="json"))
     yield {"event": "final", "data": final.model_dump_json()}
 
 
 @app.post("/chat")
-async def chat(body: ChatIn) -> EventSourceResponse:
-    return EventSourceResponse(_stream(body))
+async def chat(body: ChatIn, authorization: Optional[str] = Header(default=None)) -> EventSourceResponse:
+    return EventSourceResponse(_stream(body, authorization))

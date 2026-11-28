@@ -19,7 +19,7 @@ _FAKE_ANSWER = ("Bonjour [[ZONE:930303:CHOUTRANA]] à 100 DT/m². [[CHOIX:Voir l
 @pytest.fixture(autouse=True)
 def fake_agent(monkeypatch):
     """No LLM call (no cost) in contract tests."""
-    async def run_chat(message, history, lang=None):
+    async def run_chat(message, history, lang=None, user_name=None):
         return {"message": _FAKE_ANSWER, "lang": lang or "fr", "script": "latin",
                 "tags": parse_tags(_FAKE_ANSWER), "sources": [], "success": True}
     monkeypatch.setattr(main_module, "run_chat", run_chat)
@@ -44,7 +44,7 @@ def test_chat_streams_tokens_then_final() -> None:
     finals = [d for e, d in events if e == "final"]
     assert tokens and len(finals) == 1
     final = finals[0]
-    assert set(final) == {"message", "lang", "script", "tags", "sources", "log_id"}
+    assert set(final) == {"message", "lang", "script", "tags", "sources", "log_id", "session_id"}  # session_id: null unless logged in
     assert "".join(tokens) == final["message"]
     assert {t["type"] for t in final["tags"]} == {"ZONE", "CHOIX", "PDF"}
 
