@@ -32,6 +32,7 @@ export default function UserMenu() {
     return (
       <button
         type="button"
+        data-tour="account"
         onClick={() => openDialog("login")}
         className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-canvas"
       >
@@ -41,7 +42,7 @@ export default function UserMenu() {
     );
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative" data-tour="account">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

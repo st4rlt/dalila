@@ -3,6 +3,8 @@
 import Image from "next/image";
 import BackendStatus from "@/components/BackendStatus";
 import UserMenu from "@/components/auth/UserMenu";
+import { useGuide } from "@/components/guide/OnboardingGuide";
+import { Icon } from "@/components/ui/Icons";
 import { useMapStore } from "@/lib/store";
 import { useSelectionLabel } from "@/lib/useZones";
 import { cn } from "@/lib/cn";
@@ -17,6 +19,7 @@ export default function AppHeader() {
   const selectLot = useMapStore((s) => s.selectLot);
   const open = useMapStore((s) => s.panel === "chat");
   const setPanel = useMapStore((s) => s.setPanel);
+  const startGuide = useGuide((s) => s.start);
 
   return (
     <header className="relative z-[1100] flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3 sm:gap-4 sm:px-5">
@@ -59,6 +62,15 @@ export default function AppHeader() {
       <div className="flex-1 md:hidden" />
 
       <BackendStatus />
+      <button
+        type="button"
+        onClick={startGuide}
+        title="Revoir le guide"
+        aria-label="Revoir le guide"
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-muted hover:bg-canvas hover:text-ink"
+      >
+        <Icon name="compass" size={18} />
+      </button>
       <UserMenu />
 
       <button

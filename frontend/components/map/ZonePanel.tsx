@@ -145,7 +145,7 @@ function BrowseView({ mode, collapsed, onToggle, zones, zonesWithLots, hoveredZo
           </div>
           {mode === "side" && <CollapseButton onClick={onToggle} />}
         </div>
-        <div className="mt-4">
+        <div className="mt-4" data-tour="search">
           <SearchField value={query} onChange={setQuery} placeholder="Nom de zone ou gouvernorat · ابحث" onFocus={collapsed ? onToggle : undefined} />
         </div>
       </header>

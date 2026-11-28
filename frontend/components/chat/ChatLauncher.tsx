@@ -125,6 +125,7 @@ export default function ChatLauncher() {
       {/* Bubble: Dalila's head */}
       <button
         ref={bubbleRef}
+        data-tour="dalila"
         type="button"
         onClick={toggle}
         aria-expanded={open}
