@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { useAuth } from "@/lib/auth";
 import { Icon } from "@/components/ui/Icons";
 import { useT } from "@/lib/i18n";
-import { TTS_AVAILABLE, restoreAutoRead, speak, stopSpeaking, useSpeech } from "@/lib/tts";
+import { speak, stopSpeaking } from "@/lib/tts";
 import ChatHistory from "./ChatHistory";
 import Composer from "./Composer";
 import MessageBubble from "./MessageBubble";
@@ -39,12 +39,9 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages.length, last?.text, last?.status]);
 
-  // Voice: a new question stops Dalila talking; with auto-read on, she reads each new answer
-  // this panel saw arriving (never old answers reopened from the history).
-  const autoRead = useSpeech((s) => s.autoRead);
-  const setAutoRead = useSpeech((s) => s.setAutoRead);
+  // Voice conversation: a question asked with the microphone is answered aloud (only that one,
+  // never typed questions or answers reopened from the history). A new question stops her talking.
   const arriving = useRef(new Set<string>());
-  // A question asked by voice is answered by voice, even with auto-read off (a spoken conversation).
   const voiceTurn = useRef(false);
   const sendTyped = (text: string) => {
     voiceTurn.current = false;
@@ -54,7 +51,6 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
     voiceTurn.current = true;
     send(text);
   };
-  useEffect(restoreAutoRead, []);
   useEffect(() => {
     if (busy) stopSpeaking();
   }, [busy]);
@@ -64,11 +60,11 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
     else if (arriving.current.delete(last.id)) {
       const spoken = voiceTurn.current;
       voiceTurn.current = false;
-      if (last.status === "done" && (autoRead || spoken) && last.origin === "live" && last.logId) {
+      if (last.status === "done" && spoken && last.origin === "live" && last.logId) {
         speak(last.id, last.logId, last.text);
       }
     }
-  }, [last, autoRead]);
+  }, [last]);
 
   // "Réessayer" resends the user question that preceded a failed answer.
   const retryFor = (i: number) => {
@@ -102,21 +98,6 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
           </h2>
           <p className="truncate text-[12px] text-ink-muted">{t("chat.subtitle")}</p>
         </div>
-        {TTS_AVAILABLE && !demo && (
-          <button
-            type="button"
-            onClick={() => setAutoRead(!autoRead)}
-            aria-pressed={autoRead}
-            title={autoRead ? t("tts.autoOn") : t("tts.autoOff")}
-            aria-label={autoRead ? t("tts.autoOn") : t("tts.autoOff")}
-            className={cn(
-              "inline-flex h-8 shrink-0 items-center rounded-md px-2 hover:bg-subtle hover:text-ink",
-              autoRead ? "bg-brand-50 text-brand-700" : "text-ink-muted",
-            )}
-          >
-            <Icon name={autoRead ? "speaker" : "speakerOff"} size={17} />
-          </button>
-        )}
         {user && (
           <button
             type="button"

@@ -21,7 +21,6 @@ export const ICONS = {
   plus: "M12 5v14M5 12h14",
   compass: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm3.5-12.5-2 5-5 2 2-5 5-2Z",
   sort: "M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4",
-  speaker: "M4 9h3l5-4v14l-5-4H4V9Zm12 .5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10",
   speakerOff: "M4 9h3l5-4v14l-5-4H4V9Zm12 1 5 5m0-5-5 5",
   stop: "M7 7h10v10H7V7Z",
   mic: "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-7 9a7 7 0 0 0 14 0M12 19v3",

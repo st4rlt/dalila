@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { Icon } from "@/components/ui/Icons";
 import Spinner, { TypingDots } from "@/components/ui/Spinner";
-import { TTS_AVAILABLE, speak, stopSpeaking, useSpeech } from "@/lib/tts";
+import { stopSpeaking, useSpeech } from "@/lib/tts";
 import { errorText } from "@/lib/chat/useChat";
 import { useT } from "@/lib/i18n";
 import type { ChatMessage } from "@/lib/chat/types";
@@ -78,7 +78,7 @@ export default function MessageBubble({
         )}
 
         {done && live && <Sources sources={message.sources ?? []} />}
-        {done && live && message.logId && TTS_AVAILABLE && <SpeakButton id={message.id} logId={message.logId} text={message.text} />}
+        {done && live && <VoiceStatus id={message.id} />}
         {done && origin === "demo" && (
           <p className="mt-2 text-[11px] text-ink-muted">{t("chat.demoAnswer")}</p>
         )}
@@ -87,27 +87,29 @@ export default function MessageBubble({
   );
 }
 
-/** Dalila reads this answer aloud (Gemini voice, Tunisian when the answer is in Tunisian). */
-function SpeakButton({ id, logId, text }: { id: string; logId: number; text: string }) {
+/** While Dalila says this answer aloud (asked with the microphone): a Stop button. */
+function VoiceStatus({ id }: { id: string }) {
   const { t } = useT();
   const playing = useSpeech((s) => s.playingId === id);
   const loading = useSpeech((s) => s.loadingId === id);
   const failed = useSpeech((s) => s.failedId === id);
-  const label = failed ? t("tts.error") : loading ? t("tts.loading") : playing ? t("tts.stop") : t("tts.listen");
+  if (failed) {
+    return (
+      <p className="mt-2 inline-flex items-center gap-1.5 text-[12px] text-ink-muted">
+        <Icon name="speakerOff" size={15} /> {t("tts.error")}
+      </p>
+    );
+  }
+  if (!playing) return null;
   return (
     <button
       type="button"
-      onClick={() => (playing ? stopSpeaking() : speak(id, logId, text))}
-      aria-pressed={playing}
-      title={label}
-      className={cn(
-        "mt-2 inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[12px] font-medium transition-colors",
-        playing ? "border-brand-500 bg-brand-50 text-brand-800" : "border-line text-ink-muted hover:border-brand-500 hover:text-brand-700",
-        failed && "border-danger/30 text-danger",
-      )}
+      onClick={stopSpeaking}
+      title={t("tts.stop")}
+      className="mt-2 inline-flex h-7 items-center gap-1.5 rounded-md border border-brand-500 bg-brand-50 px-2 text-[12px] font-medium text-brand-800 transition-colors hover:bg-brand-100"
     >
-      {loading ? <Spinner size="sm" /> : <Icon name={failed ? "speakerOff" : playing ? "stop" : "speaker"} size={15} />}
-      <span>{label}</span>
+      {loading ? <Spinner size="sm" /> : <Icon name="stop" size={15} />}
+      <span>{loading ? t("tts.loading") : t("tts.stop")}</span>
     </button>
   );
 }

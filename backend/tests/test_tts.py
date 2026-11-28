@@ -62,3 +62,22 @@ def test_parts_header_and_out_of_range(monkeypatch, tmp_path):
     r = c.post("/tts", json={"log_id": 7, "message": ANSWER, "part": 0})
     assert r.status_code == 200 and r.headers["x-parts"] == "1"
     assert c.post("/tts", json={"log_id": 7, "message": ANSWER, "part": 1}).status_code == 404
+
+
+def test_model_out_of_quota_falls_back_to_the_next(monkeypatch):
+    import asyncio
+
+    import httpx
+
+    monkeypatch.setattr(get_settings(), "tts_models", "main-tts,lite-tts")
+    tried = []
+
+    async def fake_ask(client, model, body, key):
+        tried.append(model)
+        if model == "main-tts":
+            raise httpx.HTTPStatusError("429", request=httpx.Request("POST", "http://x"), response=httpx.Response(429))
+        return {"data": "UklGRg==", "mimeType": "audio/wav"}  # "RIFF"
+
+    monkeypatch.setattr(tts, "_ask", fake_ask)
+    assert asyncio.run(tts.synthesize("x", "y")) == b"RIFF"
+    assert tried == ["main-tts", "lite-tts"]

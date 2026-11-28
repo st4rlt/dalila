@@ -44,7 +44,9 @@ docker-compose.yml
 - `GET /zones` -> `[{id, name_fr, name_ar, governorate, lat, lng, price_m2}]`
 - `GET /zones/{id}`, `GET /zones/{id}/lots` -> `[{id, num, surface, status, coordinates}]`
 - `POST /feedback {log_id, useful}`, `GET /admin/unanswered`, `GET /admin/scores`
-- Voice: `POST /tts {log_id, message, part?}` -> `audio/wav` (Gemini TTS, voice in `.env`). `message` must be
+- Voice: `POST /tts {log_id, message, part?}` -> `audio/wav` (Gemini TTS, voice in `.env`; `TTS_MODELS` are tried
+  in turn, the free tier allows only 10 requests a day per model). The UI speaks only answers to questions asked
+  with the microphone (no listen button, no auto-read). `message` must be
   the answer's exact text (checked against `chatbot_logs`). Long answers come in parts: header `X-Parts`
   gives the count; play part 0, fetch part i+1 while part i plays. 503 `{"error":"tts_unavailable"}` when
   there is no `GEMINI_API_KEY` or the voice fails; 404 `{"error":"not_found"}` for a wrong text or part.

@@ -56,8 +56,15 @@ def _wav(pcm: bytes, rate: int) -> bytes:
     return buf.getvalue()
 
 
+async def _ask(client: httpx.AsyncClient, model: str, body: dict, key: str) -> dict:
+    r = await client.post(GEMINI_URL.format(model=model), json=body, headers={"x-goog-api-key": key})
+    r.raise_for_status()
+    return r.json()["candidates"][0]["content"]["parts"][0]["inlineData"]
+
+
 async def synthesize(spoken: str, direction: str) -> bytes:
-    """WAV audio for `spoken`, read the way `direction` says. Raises on any failure."""
+    """WAV audio for `spoken`, read the way `direction` says. Tries each model of TTS_MODELS in
+    turn (out of quota, busy). Raises if all fail."""
     s = get_settings()
     body = {
         "contents": [{"parts": [{"text": f"{direction}\n{spoken}"}]}],
@@ -66,17 +73,27 @@ async def synthesize(spoken: str, direction: str) -> bytes:
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": s.tts_voice}}},
         },
     }
+    part, error = None, RuntimeError("no TTS model configured")
     async with httpx.AsyncClient(timeout=s.tts_timeout) as client:
-        r = await client.post(GEMINI_URL.format(model=s.tts_model), json=body,
-                              headers={"x-goog-api-key": s.gemini_api_key})
-    r.raise_for_status()
-    part = r.json()["candidates"][0]["content"]["parts"][0]["inlineData"]
+        for model in _models():
+            try:
+                part = await _ask(client, model, body, s.gemini_api_key)
+                break
+            except Exception as e:
+                log.warning("tts: %s failed (%s)", model, getattr(getattr(e, "response", None), "status_code", type(e).__name__))
+                error = e
+    if part is None:
+        raise error
     audio = base64.b64decode(part["data"])
     if audio[:4] == b"RIFF":
         return audio
     mime = part.get("mimeType", "")
     rate = int(mime.split("rate=")[1].split(";")[0]) if "rate=" in mime else 24000
     return _wav(audio, rate)
+
+
+def _models() -> list[str]:
+    return [m.strip() for m in get_settings().tts_models.split(",") if m.strip()]
 
 
 def _error(status: int, code: str) -> JSONResponse:
@@ -101,7 +118,7 @@ async def tts(body: TtsIn) -> Response:
     if body.part >= len(parts) or not parts[body.part]:
         return _error(404, "not_found")
     spoken = parts[body.part]
-    key = hashlib.sha1(f"{s.tts_model}|{s.tts_voice}|{direction}|{spoken}".encode()).hexdigest()
+    key = hashlib.sha1(f"{s.tts_voice}|{direction}|{spoken}".encode()).hexdigest()
     path = CACHE_DIR / f"{key}.wav"
     if path.is_file():
         audio = path.read_bytes()

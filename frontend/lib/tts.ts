@@ -1,12 +1,10 @@
 "use client";
 
-// Dalila reads an answer aloud (POST /tts, Gemini voice). Long answers come in parts: the first
+// Dalila answers aloud when she was asked with the microphone (POST /tts, Gemini voice). Long answers come in parts: the first
 // part is short, so she starts speaking within seconds; the next part is fetched while the current
 // one plays. One answer plays at a time. Audio is kept in memory, so "listen again" is instant.
 import { create } from "zustand";
 import { API_URL, USE_MOCK } from "./config";
-
-const AUTO_KEY = "dalila.autoRead";
 
 /** The voice needs the Dalila server (no voice in demo mode). */
 export const TTS_AVAILABLE = !USE_MOCK;
@@ -20,36 +18,14 @@ interface SpeechState {
   failedId: string | null;
   /** Audio is actually playing (Dalila's bubble pulses). */
   speaking: boolean;
-  /** Read every new answer aloud. */
-  autoRead: boolean;
-  setAutoRead: (on: boolean) => void;
 }
 
-export const useSpeech = create<SpeechState>((set) => ({
+export const useSpeech = create<SpeechState>(() => ({
   playingId: null,
   loadingId: null,
   failedId: null,
   speaking: false,
-  autoRead: false,
-  setAutoRead: (autoRead) => {
-    try {
-      localStorage.setItem(AUTO_KEY, autoRead ? "1" : "0");
-    } catch {
-      /* storage unavailable */
-    }
-    if (!autoRead) stopSpeaking();
-    set({ autoRead });
-  },
 }));
-
-/** Read the remembered auto-read choice once, in the browser. */
-export function restoreAutoRead() {
-  try {
-    useSpeech.setState({ autoRead: localStorage.getItem(AUTO_KEY) === "1" });
-  } catch {
-    /* storage unavailable */
-  }
-}
 
 type Part = { blob: Blob; parts: number };
 const parts = new Map<string, Promise<Part>>(); // `${logId}:${part}` -> audio

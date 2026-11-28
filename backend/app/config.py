@@ -46,7 +46,8 @@ class Settings(BaseSettings):
 
     # Voice (Gemini TTS). Empty key = no voice (the speaker button stays hidden).
     gemini_api_key: str = ""
-    tts_model: str = "gemini-3.8-flash-tts"
+    # The next model is used when one is out of quota (free tier: 10 requests a day per model).
+    tts_models: str = "gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts"
     tts_voice: str = "Fola"
     tts_timeout: float = 60.0
     # Listening (the visitor speaks): Gemini writes down the question.
