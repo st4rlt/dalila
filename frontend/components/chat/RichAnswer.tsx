@@ -14,6 +14,7 @@ import remarkGfm from "remark-gfm";
 import { findLotZone, useZoneIdSet } from "@/lib/chat/context";
 import { markChatSelection, useMapStore } from "@/lib/store";
 import type { ChatTag } from "@/lib/types";
+import { t as tr, useLang } from "@/lib/i18n";
 
 // Same patterns as backend/app/tags.py (PDF url may contain ':', the label is after the last ':').
 const TAG_HREF = "dalila-tag-";
@@ -66,6 +67,7 @@ export default function RichAnswer({
   busy: boolean;
 }) {
   const parts = useMemo(() => parse(text), [text]);
+  useLang((s) => s.lang); // re-render titles when the interface language changes
   const confirmed = useMemo(() => new Map((tags ?? []).map((t) => [t.raw, t])), [tags]);
   const zoneIds = useZoneIdSet();
   const selectZone = useMapStore((s) => s.selectZone);
@@ -123,14 +125,14 @@ export default function RichAnswer({
               markChatSelection();
               showMap();
             }}
-            title="Voir cette zone sur la carte"
+            title={tr("chat.seeZone")}
           >
             {p.label}
           </Chip>
         );
       }
       return (
-        <strong key={i} className="font-semibold" title={id ? "Zone non affichée sur la carte" : undefined}>
+        <strong key={i} className="font-semibold" title={id ? tr("chat.zoneNotShown") : undefined}>
           {p.label}
         </strong>
       );
@@ -147,7 +149,7 @@ export default function RichAnswer({
             markChatSelection();
             showMap();
           }}
-          title="Voir ce lot sur la carte"
+          title={tr("chat.seeLot")}
         >
           {p.label}
         </Chip>

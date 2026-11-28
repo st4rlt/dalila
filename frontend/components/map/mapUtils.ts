@@ -1,8 +1,18 @@
 // Small helpers shared by the map and its side panel. Pure functions, no React.
 import type { Lot, LotStatus } from "@/lib/types";
+import { type Lang, type TKey, numberLocale, t, useLang } from "@/lib/i18n";
 
-export const fmt = new Intl.NumberFormat("fr-FR");
-const fmt1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+// Number formats follow the interface language (read at call time, so the switch applies at once).
+const cache = new Map<string, Intl.NumberFormat>();
+function nf(lang: Lang, digits: number): Intl.NumberFormat {
+  const k = `${lang}|${digits}`;
+  let f = cache.get(k);
+  if (!f) cache.set(k, (f = new Intl.NumberFormat(numberLocale(lang), { maximumFractionDigits: digits })));
+  return f;
+}
+export const fmt = { format: (n: number) => nf(useLang.getState().lang, 0).format(n) };
+const fmt1 = { format: (n: number) => nf(useLang.getState().lang, 1).format(n) };
+export const fmtDec = fmt1;
 
 /** "6 911 m²" under 1 ha, "12,4 ha" above. */
 export function formatArea(m2: number): string {
@@ -31,14 +41,26 @@ export const SURFACE_COLORS = ["#dde7e0", "#b8cfc1", "#82a996", "#4f8270", "#1f4
 export const NO_SURFACE_COLOR = "#fffdf8";
 
 // Lot availability (backend rule, PROGRESS.md "Lot status rule"). Only these three values exist.
-export const STATUS_STYLE: Record<LotStatus, { label: string; fill: string; text: string; soft: string }> = {
+type StatusStyle = { readonly label: string; readonly plural: string; fill: string; text: string; soft: string };
+const style = (key: TKey, pl: TKey, fill: string, text: string, soft: string): StatusStyle => ({
+  get label() {
+    return t(key);
+  },
+  get plural() {
+    return t(pl);
+  },
+  fill,
+  text,
+  soft,
+});
+export const STATUS_STYLE: Record<LotStatus, StatusStyle> = {
   // Green = available, red = not available (amber only for the rare auctions)
-  available: { label: "Disponible", fill: "#22a35a", text: "#1d7a45", soft: "#e2f3e8" },
-  auction: { label: "Aux enchères", fill: "#e0a100", text: "#85570f", soft: "#f7ecd6" },
-  unavailable: { label: "Non disponible", fill: "#d9463b", text: "#a3322a", soft: "#fbe6e3" },
+  available: style("status.available", "status.availablePl", "#22a35a", "#1d7a45", "#e2f3e8"),
+  auction: style("status.auction", "status.auctionPl", "#e0a100", "#85570f", "#f7ecd6"),
+  unavailable: style("status.unavailable", "status.unavailablePl", "#d9463b", "#a3322a", "#fbe6e3"),
 };
 /** Lot with no status in the data: shown neutral, never as available. */
-export const UNKNOWN_STATUS = { label: "Statut non renseigné", fill: "#fffdf8", text: "#56605b", soft: "#f5f2eb" };
+export const UNKNOWN_STATUS = style("status.unknown", "status.unknown", "#fffdf8", "#56605b", "#f5f2eb");
 
 export function statusStyle(s: LotStatus | null | undefined) {
   return s ? STATUS_STYLE[s] : UNKNOWN_STATUS;

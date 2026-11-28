@@ -1,6 +1,7 @@
 // Single place for every backend call. UI code imports from here only.
 // When USE_MOCK is true, calls go to lib/mock.ts (local data built from afi.sql) instead.
 import { API_URL, USE_MOCK } from "./config";
+import { t } from "./i18n";
 import * as mock from "./mock";
 import type { FeedbackRequest, Lot, ZoneDetail, ZoneId, ZoneSummary } from "./types";
 
@@ -25,10 +26,10 @@ async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
 /** Friendly French text for an API error (never a raw error). */
 export function apiErrorText(e: unknown): string {
   const s = e instanceof ApiError ? e.status : -1;
-  if (s === 0) return "Le serveur AFI ne répond pas. Vérifiez la connexion.";
-  if (s === 404) return "Cette zone n'existe pas dans la base AFI.";
-  if (s === 503) return "La base de données AFI est momentanément indisponible.";
-  return "Une erreur est survenue. Réessayez dans un instant.";
+  if (s === 0) return t("api.network");
+  if (s === 404) return t("api.404");
+  if (s === 503) return t("api.503");
+  return t("api.other");
 }
 
 const zid = (id: ZoneId) => encodeURIComponent(String(id));

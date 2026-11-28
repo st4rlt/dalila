@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { API_URL, USE_MOCK } from "./config";
 import type { ChatFinal } from "./types";
+import { t } from "./i18n";
 
 export interface User {
   id: number;
@@ -60,11 +61,11 @@ function write(v: { user: User | null; token: string | null }) {
   }
 }
 
-/** Friendly French error text from an auth response (never a raw error). */
+/** Friendly error text from an auth response, in the interface language (never a raw error). */
 export class AuthError extends Error {}
 
 async function call<T>(path: string, init: RequestInit = {}, token?: string | null): Promise<T> {
-  if (USE_MOCK) throw new AuthError("Les comptes nécessitent le serveur Dalila (mode démo actif).");
+  if (USE_MOCK) throw new AuthError(t("auth.errDemo"));
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -76,19 +77,13 @@ async function call<T>(path: string, init: RequestInit = {}, token?: string | nu
       },
     });
   } catch {
-    throw new AuthError("Le serveur ne répond pas. Vérifiez la connexion.");
+    throw new AuthError(t("auth.errServer"));
   }
   if (res.status === 401 && token) useAuth.getState().logout(); // token expired
   if (!res.ok) {
-    let detail = "";
-    try {
-      const body = await res.json();
-      detail = typeof body.detail === "string" ? body.detail : "";
-    } catch {
-      /* no body */
-    }
-    if (res.status === 422 && !detail) detail = "Vérifiez les champs : nom (2 caractères min.), e-mail valide, mot de passe de 8 caractères min.";
-    throw new AuthError(detail || "Une erreur est survenue. Réessayez.");
+    // The server's own message is in French: show ours, in the chosen language.
+    const key = res.status === 409 ? "auth.errExists" : res.status === 401 ? "auth.errWrong" : res.status === 422 ? "auth.errFields" : res.status === 404 ? "hist.notFound" : "auth.errGeneric";
+    throw new AuthError(t(key));
   }
   return (await res.json()) as T;
 }

@@ -1,6 +1,7 @@
 // One small icon set for the whole app (no icon library). Simple outline icons, 24x24, stroke = currentColor.
 // `Icon` is for React; `iconHtml` gives the same icon as an HTML string for Leaflet markers.
 import type { SVGProps } from "react";
+import { type TKey, t, useLang } from "@/lib/i18n";
 
 export const ICONS = {
   map: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14",
@@ -78,8 +79,10 @@ export function amenityIcon(kindFr: string | null): IconName {
   return "pin";
 }
 
-/** Short label for a map badge ("Autoroute", "Gaz", "Télécom"...). */
+/** Short label for a map badge ("Autoroute", "Gaz", "Télécom"...), in the interface language. */
 export function amenityShort(kindFr: string | null): string {
+  const lang = useLang.getState().lang;
+  if (lang !== "fr") return amenityName(kindFr);
   const k = kindFr ?? "";
   if (k.startsWith("Gare")) return "Train";
   if (k.startsWith("Route")) return "Route";
@@ -88,6 +91,14 @@ export function amenityShort(kindFr: string | null): string {
   if (k.startsWith("Réseau")) return "Télécom";
   if (k.startsWith("Assainissement")) return "Assainissement";
   return k || "Équipement";
+}
+
+/** Full amenity name: the AFI wording in French, a translated one otherwise. */
+export function amenityName(kindFr: string | null): string {
+  const lang = useLang.getState().lang;
+  if (lang === "fr") return kindFr ?? "Équipement";
+  const icon = amenityIcon(kindFr);
+  return icon === "pin" && kindFr ? kindFr : t(`amenity.${icon}` as TKey);
 }
 
 // Kept for existing imports

@@ -7,20 +7,14 @@ import { useMapStore } from "@/lib/store";
 import { type SavedMessage, useAuth } from "@/lib/auth";
 import type { ChatTurn } from "@/lib/types";
 import { chatService } from "./service";
+import { type TKey, t, useLang } from "@/lib/i18n";
 import type { ChatErrorCode, ChatMessage } from "./types";
 
 let counter = 0;
 const newId = () => `m${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-/** Friendly texts only: never a raw error. */
-export const ERROR_TEXT: Record<ChatErrorCode, string> = {
-  backend_not_connected: "Je n'arrive pas à joindre le serveur de Dalila. Vérifiez votre connexion puis réessayez.",
-  network: "La connexion a été coupée avant ma réponse. Réessayez dans un instant.",
-  interrupted: "Ma réponse a été interrompue : le texte ci-dessus est incomplet. Réessayez pour la réponse complète.",
-  invalid: "Votre message n'a pas pu être traité (500 caractères au maximum). Reformulez-le, s'il vous plaît.",
-  server: "Le serveur a rencontré un problème. Réessayez dans un instant, ou contactez l'AFI.",
-  unknown: "Désolée, je n'ai pas pu répondre. Veuillez réessayer.",
-};
+/** Friendly texts only: never a raw error. In the interface language. */
+export const errorText = (code: ChatErrorCode) => t(`err.${code}` as TKey);
 
 export function useChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -33,6 +27,7 @@ export function useChat() {
   }, [messages]);
   const busy = messages.some((m) => m.status === "pending" || m.status === "streaming");
 
+  const lang = useLang((s) => s.lang);
   useEffect(() => {
     let alive = true;
     chatService
@@ -41,9 +36,9 @@ export function useChat() {
       .catch(() => {});
     return () => {
       alive = false;
-      abortRef.current?.abort();
     };
-  }, []);
+  }, [lang]); // starters follow the interface language
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const patch = useCallback((id: string, update: (m: ChatMessage) => ChatMessage) => {
     setMessages((list) => list.map((m) => (m.id === id ? update(m) : m)));

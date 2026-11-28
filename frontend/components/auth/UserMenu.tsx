@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { restoreAuth, useAuth } from "@/lib/auth";
 import { useMapStore } from "@/lib/store";
 import { Icon } from "@/components/ui/Icons";
+import { useT } from "@/lib/i18n";
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -18,6 +19,7 @@ export default function UserMenu() {
   const setHistoryOpen = useAuth((s) => s.setHistoryOpen);
   const setPanel = useMapStore((s) => s.setPanel);
   const [open, setOpen] = useState(false);
+  const { t } = useT();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => restoreAuth(), []);
@@ -37,7 +39,7 @@ export default function UserMenu() {
         className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-canvas"
       >
         <Icon name="user" size={16} />
-        <span className="hidden sm:inline">Se connecter</span>
+        <span className="hidden sm:inline">{t("auth.login")}</span>
       </button>
     );
 
@@ -48,7 +50,7 @@ export default function UserMenu() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-[13px] font-semibold text-ink hover:bg-canvas"
+        className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface py-1 ps-1 pe-3 text-[13px] font-semibold text-ink hover:bg-canvas"
       >
         <span className="grid h-7 w-7 place-items-center rounded-full bg-brand-700 text-[12px] font-bold text-white">{initials(user.name)}</span>
         <span className="hidden max-w-[9rem] truncate sm:inline" dir="auto">
@@ -56,7 +58,7 @@ export default function UserMenu() {
         </span>
       </button>
       {open && (
-        <div role="menu" className="dz-panel-in absolute right-0 top-11 z-[1200] w-64 overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-pop)]">
+        <div role="menu" className="dz-panel-in absolute end-0 top-11 z-[1200] w-64 overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-pop)]">
           <div className="border-b border-line px-4 py-3">
             <p className="truncate text-[14px] font-semibold text-ink" dir="auto">
               {user.name}
@@ -71,7 +73,7 @@ export default function UserMenu() {
               setHistoryOpen(true);
             }}
           >
-            Mes conversations
+            {t("auth.history")}
           </MenuItem>
           <MenuItem
             icon="logout"
@@ -80,7 +82,7 @@ export default function UserMenu() {
               logout();
             }}
           >
-            Se déconnecter
+            {t("auth.logout")}
           </MenuItem>
         </div>
       )}
@@ -90,7 +92,7 @@ export default function UserMenu() {
 
 function MenuItem({ icon, onClick, children }: { icon: "history" | "logout"; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" role="menuitem" onClick={onClick} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[14px] text-ink hover:bg-canvas">
+    <button type="button" role="menuitem" onClick={onClick} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-start text-[14px] text-ink hover:bg-canvas">
       <Icon name={icon} size={17} className="text-ink-muted" />
       {children}
     </button>

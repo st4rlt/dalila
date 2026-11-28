@@ -11,11 +11,12 @@ import type { Lot, ZoneDetail, ZoneId, ZoneSummary } from "@/lib/types";
 import type { Basemap, MapInsets } from "./LeafletMap";
 import ZonePanel, { PANEL_WIDTH } from "./ZonePanel";
 import { STATUS_STYLE, surfaceStats } from "./mapUtils";
+import { t, useT } from "@/lib/i18n";
 
 // Leaflet touches `window`, so it is only loaded in the browser.
 const LeafletMap = dynamic(() => import("./LeafletMap"), {
   ssr: false,
-  loading: () => <LoadingState label="Chargement de la carte…" className="h-full" />,
+  loading: () => <LoadingState label={t("map.loading")} className="h-full" />,
 });
 
 type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
@@ -88,6 +89,8 @@ export default function MapPanel() {
   const chatOpen = useMapStore((s) => s.panel === "chat");
   const desktop = useIsDesktop();
   const rightInset = chatOpen && desktop ? CHAT_WINDOW_INSET : 0;
+  const { t, dir } = useT();
+  const rtl = dir === "rtl";
 
   // Side panel or bottom sheet, from the map's own width.
   const boxRef = useRef<HTMLDivElement>(null);
@@ -182,31 +185,32 @@ export default function MapPanel() {
     [selectZone],
   );
 
+  // Panel on the reading side (left, or right in Arabic); Dalila's window on the other side.
+  const panelInset = wide && !collapsed ? PANEL_WIDTH : 0;
   const insets: MapInsets = useMemo(
     () => ({
       top: HEADER_INSET,
-      left: wide && !collapsed ? PANEL_WIDTH : 0,
-      right: rightInset,
+      left: rtl ? rightInset : panelInset,
+      right: rtl ? panelInset : rightInset,
       // Before the sheet is measured, assume its open height (56% of the map).
       bottom: wide ? 0 : sheetHeight || Math.round(boxHeight * 0.56),
     }),
-    [wide, collapsed, sheetHeight, boxHeight, rightInset],
+    [wide, sheetHeight, boxHeight, rightInset, panelInset, rtl],
   );
-  const mapLeft = wide && !collapsed ? PANEL_WIDTH : 0;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div ref={boxRef} className="relative min-h-0 flex-1 bg-canvas">
-        {zones.state === "loading" && <LoadingState label="Chargement des zones…" className="absolute inset-0" />}
+        {zones.state === "loading" && <LoadingState label={t("map.loadingZones")} className="absolute inset-0" />}
 
         {zones.state === "error" && (
           <div className="absolute inset-0 flex items-center justify-center p-6">
             <ErrorState
-              title="Carte indisponible"
-              description={`${zones.message} Les zones n'ont pas pu être chargées.`}
+              title={t("map.unavailable")}
+              description={t("map.zonesNotLoaded", { msg: zones.message })}
               action={
                 <Button size="sm" variant="secondary" onClick={loadZones}>
-                  Réessayer
+                  {t("common.retry")}
                 </Button>
               }
             />
@@ -217,8 +221,8 @@ export default function MapPanel() {
           <EmptyState
             className="absolute inset-0"
             icon={<MapIcon width={36} height={36} />}
-            title="Aucune zone à afficher"
-            description="Le serveur n'a renvoyé aucune zone avec des coordonnées."
+            title={t("map.noZones")}
+            description={t("map.noZonesText")}
           />
         )}
 
@@ -276,18 +280,18 @@ export default function MapPanel() {
                 zoneMode={!!selectedZone && !!stats?.shapes}
                 byStatus={lotsHaveStatus}
                 withLots={!!zonesWithLots}
-                right={rightInset}
+                right={insets.right}
                 satellite={basemap === "satellite"}
               />
             )}
 
             {tilesFailed && (
               <div
-                style={{ left: mapLeft + 12, top: TOP }}
+                style={{ left: insets.left + 12, top: TOP }}
                 className="dz-glass-light absolute z-[1000] max-w-[260px] rounded-md px-3 py-2 text-[12px] text-warning"
               >
-                <span className="sm:hidden">Fond de carte hors ligne</span>
-                <span className="hidden sm:inline">Fond de carte indisponible (connexion internet requise). Les zones et les lots restent affichés.</span>
+                <span className="sm:hidden">{t("map.tilesOffShort")}</span>
+                <span className="hidden sm:inline">{t("map.tilesOff")}</span>
               </div>
             )}
           </>
@@ -311,6 +315,7 @@ function MapLegend({
   right: number;
   satellite: boolean;
 }) {
+  const { t } = useT();
   return (
     <div
       style={{ right: right + 12, top: TOP }}
@@ -325,14 +330,14 @@ function MapLegend({
               </span>
             ))}
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-accent" /> Sélection
+              <span className="h-2.5 w-2.5 rounded-sm bg-accent" /> {t("map.legend.selection")}
             </span>
           </>
         ) : (
           <>
-            <span>Lots colorés par surface</span>
+            <span>{t("map.legend.bySurface")}</span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-accent" /> Sélection
+              <span className="h-2.5 w-2.5 rounded-sm bg-accent" /> {t("map.legend.selection")}
             </span>
           </>
         )
@@ -343,20 +348,20 @@ function MapLegend({
               <path d="M14 1C7 1 1.5 6.4 1.5 13.2 1.5 22.6 14 35 14 35s12.5-12.4 12.5-21.8C26.5 6.4 21 1 14 1Z" fill="currentColor" />
               <circle cx="14" cy="13" r="5" fill="#fff" />
             </svg>{" "}
-            Zone industrielle
+            {t("map.legend.zone")}
           </span>
           {withLots && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-sky ring-2 ring-white" /> Plan des lots
+              <span className="h-2 w-2 rounded-full bg-sky ring-2 ring-white" /> {t("map.legend.plan")}
             </span>
           )}
           <span className="inline-flex items-center gap-1.5">
             <span className="grid h-4 w-4 place-items-center rounded-full border-2 border-brand-700 bg-surface text-[8px] font-bold text-brand-800">n</span>
-            Groupe de zones
+            {t("map.legend.group")}
           </span>
           {!satellite && (
             <span className="hidden items-center gap-1.5 xl:inline-flex">
-              <span className="h-2.5 w-3.5 rounded-sm border border-brand-500/50 bg-[#e2ecdf]" /> Tunisie
+              <span className="h-2.5 w-3.5 rounded-sm border border-brand-500/50 bg-[#e2ecdf]" /> {t("map.legend.tunisia")}
             </span>
           )}
         </>

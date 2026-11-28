@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { TypingDots } from "@/components/ui/Spinner";
-import { ERROR_TEXT } from "@/lib/chat/useChat";
+import { errorText } from "@/lib/chat/useChat";
+import { useT } from "@/lib/i18n";
 import type { ChatMessage } from "@/lib/chat/types";
 import type { ChatSource } from "@/lib/types";
 import { cn } from "@/lib/cn";
@@ -20,10 +21,11 @@ export default function MessageBubble({
   onRetry?: () => void;
   busy: boolean;
 }) {
+  const { t } = useT();
   if (message.role === "user") {
     return (
       <div className="dalila-in flex justify-end">
-        <p dir="auto" className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg rounded-br-xs bg-brand-700 px-3.5 py-2 text-[14px] leading-relaxed text-white">
+        <p dir="auto" className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg rounded-ee-xs bg-brand-700 px-3.5 py-2 text-[14px] leading-relaxed text-white">
           {message.text}
         </p>
       </div>
@@ -44,7 +46,7 @@ export default function MessageBubble({
       <div className="min-w-0 flex-1">
         {pending ? (
           <p className="inline-flex items-center gap-2 py-1.5 text-[13px] text-ink-muted" aria-live="polite">
-            <TypingDots /> {live ? "Dalila consulte les données de l'AFI…" : "Dalila prépare sa réponse…"}
+            <TypingDots /> {live ? t("chat.thinkingLive") : t("chat.thinking")}
           </p>
         ) : (
           <div className="text-[14px] leading-relaxed text-ink">
@@ -64,10 +66,10 @@ export default function MessageBubble({
 
         {status === "error" && message.error && (
           <div role="alert" className={cn("mt-2 rounded-md border px-3 py-2 text-[13px]", "border-danger/25 bg-danger-soft text-ink")}>
-            {ERROR_TEXT[message.error]}
+            {errorText(message.error)}
             {onRetry && (
-              <button type="button" onClick={onRetry} disabled={busy} className="ml-2 font-semibold text-brand-700 underline underline-offset-2 disabled:opacity-50">
-                Réessayer
+              <button type="button" onClick={onRetry} disabled={busy} className="ms-2 font-semibold text-brand-700 underline underline-offset-2 disabled:opacity-50">
+                {t("common.retry")}
               </button>
             )}
           </div>
@@ -75,7 +77,7 @@ export default function MessageBubble({
 
         {done && live && <Sources sources={message.sources ?? []} />}
         {done && origin === "demo" && (
-          <p className="mt-2 text-[11px] text-ink-muted">Réponse de démonstration · données locales AFI, sans IA</p>
+          <p className="mt-2 text-[11px] text-ink-muted">{t("chat.demoAnswer")}</p>
         )}
       </div>
     </div>
@@ -94,23 +96,24 @@ const isHttpUrl = (u?: string | null) => {
 
 /** #49: where the answer comes from. An empty list is said plainly, never hidden. */
 function Sources({ sources }: { sources: ChatSource[] }) {
+  const { t } = useT();
   if (!sources.length) {
     return (
       <p className="mt-2.5 flex items-center gap-1.5 text-[12px] text-ink-muted">
         <span className="h-1.5 w-1.5 rounded-full bg-ink-faint" aria-hidden />
-        Aucune source citée pour cette réponse : à confirmer auprès de l&apos;AFI.
+        {t("chat.noSource")}
       </p>
     );
   }
   return (
-    <div className="mt-2.5 border-l-2 border-brand-200 pl-3">
-      <p className="dz-eyebrow">{sources.length > 1 ? "Sources" : "Source"}</p>
+    <div className="mt-2.5 border-s-2 border-brand-200 ps-3">
+      <p className="dz-eyebrow">{sources.length > 1 ? t("chat.sources") : t("chat.source")}</p>
       <ul className="mt-1 space-y-0.5">
         {sources.map((s, i) => (
           <li key={i} className="text-[12px] leading-snug text-ink-muted">
             {isHttpUrl(s.url) ? (
               <a href={s.url!} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline underline-offset-2">
-                {s.title} ↗
+                <span dir="auto">{s.title}</span> ↗
               </a>
             ) : (
               <span className="font-medium text-ink">{s.title}</span>

@@ -3,6 +3,8 @@
 import Image from "next/image";
 import BackendStatus from "@/components/BackendStatus";
 import UserMenu from "@/components/auth/UserMenu";
+import LanguageSwitch from "./LanguageSwitch";
+import { useT } from "@/lib/i18n";
 import { useGuide } from "@/components/guide/OnboardingGuide";
 import { Icon } from "@/components/ui/Icons";
 import { useMapStore } from "@/lib/store";
@@ -20,13 +22,14 @@ export default function AppHeader() {
   const open = useMapStore((s) => s.panel === "chat");
   const setPanel = useMapStore((s) => s.setPanel);
   const startGuide = useGuide((s) => s.start);
+  const { t } = useT();
 
   return (
     <header className="relative z-[1100] flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3 sm:gap-4 sm:px-5">
       {/* AFI logo (artwork unaltered) + product name */}
       <Image
         src="/afi-logo-transparent.png"
-        alt="AFI — Agence Foncière Industrielle"
+        alt={t("app.logoAlt")}
         width={46}
         height={44}
         preload
@@ -36,13 +39,13 @@ export default function AppHeader() {
       <span className="hidden h-7 w-px bg-line sm:block" aria-hidden />
       <div className="hidden min-w-0 leading-tight sm:block">
         <p className="text-[15px] font-semibold text-ink">Dalila</p>
-        <p className="truncate text-[12px] text-ink-muted">Terrains industriels de l&apos;AFI</p>
+        <p className="truncate text-[12px] text-ink-muted">{t("app.subtitle")}</p>
       </div>
 
       {/* Where am I: Zones › Zone › Lot */}
-      <nav aria-label="Fil d'Ariane" className="ml-2 hidden min-w-0 flex-1 items-center gap-1.5 text-[13px] md:flex">
+      <nav aria-label={t("nav.breadcrumb")} className="ms-2 hidden min-w-0 flex-1 items-center gap-1.5 text-[13px] md:flex">
         <Crumb onClick={zone ? clear : undefined} current={!zone}>
-          Toutes les zones
+          {t("nav.allZones")}
         </Crumb>
         {zone && (
           <>
@@ -55,18 +58,19 @@ export default function AppHeader() {
         {zone && lot && (
           <>
             <Sep />
-            <Crumb current>Lot {lot}</Crumb>
+            <Crumb current>{t("nav.lot", { n: lot })}</Crumb>
           </>
         )}
       </nav>
       <div className="flex-1 md:hidden" />
 
       <BackendStatus />
+      <LanguageSwitch />
       <button
         type="button"
         onClick={startGuide}
-        title="Revoir le guide"
-        aria-label="Revoir le guide"
+        title={t("header.guide")}
+        aria-label={t("header.guide")}
         className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-muted hover:bg-canvas hover:text-ink"
       >
         <Icon name="compass" size={18} />
@@ -85,7 +89,7 @@ export default function AppHeader() {
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
         </svg>
-        {open ? "Fermer Dalila" : "Demander à Dalila"}
+        {open ? t("header.closeDalila") : t("header.ask")}
       </button>
 
       {/* AFI colors: the brand signature, once */}
@@ -111,7 +115,7 @@ function Crumb({ children, onClick, current }: { children: React.ReactNode; onCl
 function Sep() {
   return (
     <span className="text-ink-faint" aria-hidden>
-      ›
+      <span className="inline-block rtl:rotate-180">›</span>
     </span>
   );
 }

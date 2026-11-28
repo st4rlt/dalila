@@ -9,6 +9,7 @@ import { contextQuestions, useSelectionFacts } from "@/lib/chat/context";
 import { cn } from "@/lib/cn";
 import { useAuth } from "@/lib/auth";
 import { Icon } from "@/components/ui/Icons";
+import { useT } from "@/lib/i18n";
 import ChatHistory from "./ChatHistory";
 import Composer from "./Composer";
 import MessageBubble from "./MessageBubble";
@@ -20,6 +21,7 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
   const setHistoryOpen = useAuth((s) => s.setHistoryOpen);
   const endRef = useRef<HTMLDivElement>(null);
   const demo = origin === "demo";
+  const { t } = useT();
 
   // A question asked from outside the chat (Dalila's card, zone panel): send it once, when free.
   const pendingQuestion = useMapStore((s) => s.pendingQuestion);
@@ -59,22 +61,22 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
             Dalila
             {demo ? (
               <span
-                title="Réponses préparées à partir des données locales de l'AFI. Aucune IA n'est utilisée en mode démonstration."
+                title={t("status.demoTitle")}
                 className="whitespace-nowrap rounded border border-accent/40 bg-accent-soft px-1.5 py-px text-[11px] font-medium text-accent"
               >
-                Démo
+                {t("chat.demoBadge")}
               </span>
             ) : null}
           </h2>
-          <p className="truncate text-[12px] text-ink-muted">Assistante foncière de l&apos;AFI</p>
+          <p className="truncate text-[12px] text-ink-muted">{t("chat.subtitle")}</p>
         </div>
         {user && (
           <button
             type="button"
             onClick={() => setHistoryOpen(!historyOpen)}
             aria-pressed={historyOpen}
-            title="Mes conversations"
-            aria-label="Mes conversations"
+            title={t("chat.history")}
+            aria-label={t("chat.history")}
             className={cn(
               "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium hover:bg-subtle hover:text-ink",
               historyOpen ? "bg-subtle text-ink" : "text-ink-muted",
@@ -90,8 +92,8 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
               reset();
               setHistoryOpen(false);
             }}
-            title="Nouvelle conversation"
-            aria-label="Nouvelle conversation"
+            title={t("chat.new")}
+            aria-label={t("chat.new")}
             className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-ink-muted hover:bg-subtle hover:text-ink"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -104,8 +106,8 @@ export default function ChatPanel({ onClose, floating }: { onClose?: () => void;
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer la discussion"
-            title="Fermer"
+            aria-label={t("chat.closeChat")}
+            title={t("common.close")}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink lg:h-8 lg:w-8"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
@@ -150,42 +152,41 @@ function Welcome({ suggestions, onPick, demo }: { suggestions: string[]; onPick:
   const { zone } = useSelectionLabel();
   const user = useAuth((s) => s.user);
   const openDialog = useAuth((s) => s.openDialog);
+  const { t } = useT();
   return (
     <div className="flex min-h-full flex-col justify-center gap-5">
       <div className="flex items-end gap-3">
         <Image src="/dalila.png" alt="Dalila" loading="eager" width={72} height={96} className="h-24 w-auto" />
         <div className="pb-1">
           <p className="text-[17px] font-semibold leading-snug text-ink" dir="auto">
-            {user ? `Bonjour ${user.name}, je suis Dalila.` : "Bonjour, je suis Dalila."}
+            {user ? t("chat.helloName", { name: user.name }) : t("chat.hello")}
           </p>
-          <p className="mt-1 text-[14px] leading-relaxed text-ink-muted">
-            Je vous aide à trouver un terrain industriel de l&apos;AFI : zones, lots disponibles, prix et démarches.
-          </p>
+          <p className="mt-1 text-[14px] leading-relaxed text-ink-muted">{t("chat.intro")}</p>
         </div>
       </div>
 
-      <ol className="space-y-1.5 border-l-2 border-line pl-3 text-[13px] text-ink-muted">
+      <ol className="space-y-1.5 border-s-2 border-line ps-3 text-[13px] text-ink-muted">
         <li>
-          <span className="font-medium text-ink">1.</span> Choisissez une zone sur la carte ou dans la liste.
+          <span className="font-medium text-ink">1.</span> {t("chat.step1")}
         </li>
         <li>
-          <span className="font-medium text-ink">2.</span> Explorez ses lots et leur disponibilité.
+          <span className="font-medium text-ink">2.</span> {t("chat.step2")}
         </li>
         <li>
-          <span className="font-medium text-ink">3.</span> Posez-moi vos questions{zone ? ` sur ${zone}` : ""}.
+          <span className="font-medium text-ink">3.</span> {zone ? t("chat.step3zone", { z: zone }) : t("chat.step3")}
         </li>
       </ol>
 
       {suggestions.length > 0 && (
         <div>
-          <p className="dz-eyebrow">Pour commencer</p>
+          <p className="dz-eyebrow">{t("chat.start")}</p>
           <div className="mt-2 flex flex-col items-start gap-1.5">
             {suggestions.map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => onPick(s)}
-                className="max-w-full rounded-md border border-line bg-surface px-3 py-1.5 text-left text-[13px] font-medium text-brand-700 transition-colors hover:border-brand-500 hover:bg-brand-50"
+                className="max-w-full rounded-md border border-line bg-surface px-3 py-1.5 text-start text-[13px] font-medium text-brand-700 transition-colors hover:border-brand-500 hover:bg-brand-50"
               >
                 {s}
               </button>
@@ -200,14 +201,12 @@ function Welcome({ suggestions, onPick, demo }: { suggestions: string[]; onPick:
           onClick={() => openDialog("login")}
           className="inline-flex items-center gap-2 self-start rounded-md bg-brand-50 px-3 py-2 text-[13px] font-medium text-brand-800 hover:bg-brand-100"
         >
-          <Icon name="user" size={15} /> Connectez-vous pour retrouver vos conversations
+          <Icon name="user" size={15} /> {t("auth.loginHint")}
         </button>
       )}
 
       <p className="text-[12px] leading-relaxed text-ink-muted">
-        {demo
-          ? "Mode démonstration : réponses préparées à partir des données locales de l'AFI, sans intelligence artificielle."
-          : "Mes réponses s'appuient sur la base de l'AFI. Les sources sont indiquées sous chaque réponse ; confirmez toujours auprès de l'AFI avant de décider."}
+        {demo ? t("chat.footDemo") : t("chat.footLive")}
       </p>
     </div>
   );
@@ -221,22 +220,23 @@ function SelectionContext({ onAsk, busy }: { onAsk: (q: string) => void; busy: b
   const { zone, lot } = useSelectionLabel();
   const facts = useSelectionFacts();
   const clear = useMapStore((s) => s.clear);
+  const { t, lang } = useT();
   if (!zone) return null;
-  const questions = facts.state === "ready" ? contextQuestions(facts.facts) : [];
+  const questions = facts.state === "ready" ? contextQuestions(facts.facts, lang) : [];
   return (
     <div className="border-t border-line bg-canvas">
       <div className="flex items-center gap-2 px-4 pt-2 text-[12px] text-ink-muted">
         <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />
         <span className="min-w-0 flex-1 truncate">
-          Sur la carte : <span className="font-semibold text-ink">{zone}</span>
-          {lot && <span className="font-semibold text-ink"> · Lot {lot}</span>}
+          {t("chat.onMap")} <span className="font-semibold text-ink">{zone}</span>
+          {lot && <span className="font-semibold text-ink"> · {t("lot.name", { n: lot })}</span>}
         </span>
-        <button type="button" onClick={clear} className="shrink-0 rounded px-1 text-ink-muted hover:text-ink" aria-label="Effacer la sélection">
+        <button type="button" onClick={clear} className="shrink-0 rounded px-1 text-ink-muted hover:text-ink" aria-label={t("chat.clearSel")}>
           ✕
         </button>
       </div>
       {questions.length > 0 && (
-        <div className="dz-scroll flex gap-1.5 overflow-x-auto px-4 pb-2 pt-1.5" aria-label={`Questions sur ${zone}`}>
+        <div className="dz-scroll flex gap-1.5 overflow-x-auto px-4 pb-2 pt-1.5" aria-label={t("chat.questionsAbout", { z: zone })}>
           {questions.map((q) => (
             <button
               key={q}

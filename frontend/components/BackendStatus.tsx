@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { API_URL, USE_MOCK } from "@/lib/config";
 import { pingBackend } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { useT } from "@/lib/i18n";
 
 type State = "checking" | "up" | "down";
 
@@ -15,6 +16,7 @@ type State = "checking" | "up" | "down";
  */
 export default function BackendStatus({ className }: { className?: string }) {
   const [state, setState] = useState<State>("checking");
+  const { t } = useT();
 
   const check = useCallback(() => {
     if (USE_MOCK) return;
@@ -34,24 +36,24 @@ export default function BackendStatus({ className }: { className?: string }) {
   if (USE_MOCK) {
     return (
       <span
-        title="Mode démonstration : zones et lots extraits de la base AFI (afi.sql), servis localement et non mis à jour. Les réponses de Dalila sont préparées, sans intelligence artificielle."
+        title={t("status.demoTitle")}
         className={cn(
           "inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-md border border-accent/50 bg-accent-soft px-2.5 text-[12px] font-medium text-accent",
           className,
         )}
       >
         <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
-        Démo<span className="hidden md:inline"> · données locales</span>
+        {t("status.demo")}<span className="hidden md:inline">{t("status.localData")}</span>
       </span>
     );
   }
 
-  const label = state === "checking" ? "Connexion…" : state === "up" ? "Données AFI en direct" : "Serveur indisponible";
+  const label = state === "checking" ? t("status.checking") : state === "up" ? t("status.up") : t("status.down");
   return (
     <button
       type="button"
       onClick={check}
-      title={`Serveur : ${API_URL} · cliquer pour revérifier`}
+      title={t("status.recheck", { url: API_URL })}
       className={cn(
         "inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-md border px-2.5 text-[12px] font-medium",
         state === "down" ? "border-warning/40 bg-warning-soft text-warning" : "border-line bg-surface text-ink-muted hover:bg-canvas",

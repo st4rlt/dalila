@@ -11,8 +11,9 @@ import L, { type PathOptions } from "leaflet";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import type { Amenity, Lot, LotStatus, ZoneId, ZoneSummary } from "@/lib/types";
 import { fmt, formatArea, statusStyle, surfaceColor } from "./mapUtils";
-import { amenityIcon, amenityShort, iconHtml } from "@/components/ui/Icons";
+import { amenityIcon, amenityName, amenityShort, iconHtml } from "@/components/ui/Icons";
 import { cn } from "@/lib/cn";
+import { t, useLang, useT, zoneLabel } from "@/lib/i18n";
 
 const C = { brand: "#1f4d3f", ink: "#112c24", accent: "#9c5426", white: "#fffdf8" };
 const TUNISIA_CENTER: [number, number] = [34.0, 9.5];
@@ -99,7 +100,8 @@ export default function LeafletMap(props: LeafletMapProps) {
   }, [props.lots]);
 
   return (
-    <>
+    // Leaflet positions its tiles and controls for left-to-right pages: keep the map itself LTR.
+    <div dir="ltr" className="h-full w-full">
       <DuotoneFilter />
       <MapContainer
         center={TUNISIA_CENTER}
@@ -178,7 +180,7 @@ export default function LeafletMap(props: LeafletMapProps) {
         <MapControls insets={props.insets} onReset={reset} basemap={props.basemap} onBasemapChange={props.onBasemapChange} />
         <ResizeWatcher />
       </MapContainer>
-    </>
+    </div>
   );
 }
 
@@ -264,6 +266,7 @@ function ZoneLayer({
   onHoverZone,
 }: LeafletMapProps & { hasLotShapes: boolean }) {
   const map = useMap();
+  const { t, lang } = useT();
   const [zoom, setZoom] = useState(() => map.getZoom());
   useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
 
@@ -318,7 +321,7 @@ function ZoneLayer({
                 mouseover: () => onHoverZone(z.id),
                 mouseout: () => onHoverZone(null),
               }}
-              title={z.name_fr || z.name_ar || undefined}
+              title={zoneLabel(z, lang) || undefined}
             >
               <Tooltip direction="top" offset={[0, -34]} className="dalila-tip">
                 <ZoneTip zone={z} />
@@ -339,11 +342,13 @@ function ZoneLayer({
                 map.flyToBounds(b.pad(0.3), { duration: 0.6, maxZoom: CLUSTER_UNTIL_ZOOM });
               },
             }}
-            title={`${c.zones.length} zones`}
+            title={t("map.nZones", { n: c.zones.length })}
           >
             <Tooltip direction="top" offset={[0, -16]} className="dalila-tip">
-              <span className="font-semibold">{c.zones.length} zones</span>
-              <span className="text-ink-muted"> · cliquez pour zoomer</span>
+              <span dir="auto">
+                <span className="font-semibold">{t("map.nZones", { n: c.zones.length })}</span>
+                <span className="text-ink-muted">{t("map.clickZoom")}</span>
+              </span>
             </Tooltip>
           </Marker>
         );
@@ -363,12 +368,13 @@ function ZoneLayer({
 }
 
 function ZoneTip({ zone }: { zone: ZoneSummary }) {
+  const { t, lang, dir } = useT();
   return (
-    <span className="block leading-snug">
-      <span className="block font-semibold">{zone.name_fr || zone.name_ar}</span>
-      {zone.governorate && <span className="block font-normal text-ink-muted">Gouvernorat de {zone.governorate}</span>}
+    <span className="block leading-snug" dir={dir}>
+      <span className="block font-semibold">{zoneLabel(zone, lang)}</span>
+      {zone.governorate && <span className="block font-normal text-ink-muted">{t("map.gov", { g: zone.governorate })}</span>}
       <span className="block font-normal text-ink-muted">
-        {zone.price_m2 != null ? `${fmt.format(zone.price_m2)} DT/m²` : "Prix non publié"}
+        {zone.price_m2 != null ? `${fmt.format(zone.price_m2)} ${t("zone.priceUnit")}` : t("map.priceUnknown")}
       </span>
     </span>
   );
@@ -462,6 +468,7 @@ function LotLayer({
   basemap,
 }: LeafletMapProps & { features: FeatureCollection<Geometry, LotProps> }) {
   const satellite = basemap === "satellite";
+  const { lang } = useT(); // lot tooltips are built once per layer: rebuild it when the language changes
   const byStatus = useMemo(() => features.features.some((f) => f.properties.status != null), [features]);
   const ref = useRef<L.GeoJSON | null>(null);
   // Leaflet keeps the handlers it was given: read the latest callbacks through refs.
@@ -497,9 +504,10 @@ function LotLayer({
 
   const onEach = useCallback((f: Feature<Geometry, LotProps>, layer: L.Layer) => {
     const { num, surface, id, status } = f.properties;
-    const label = `<b>${num ? `Lot ${escapeHtml(num)}` : "Lot sans numéro"}</b>${
-      surface != null ? ` · ${formatArea(surface)}` : '<span style="color:#56605b"> · surface non renseignée</span>'
-    }${status ? `<br><span style="color:${statusStyle(status).text}">${statusStyle(status).label}</span>` : ""}`;
+    const dir = useLang.getState().lang === "ar" ? "rtl" : "ltr";
+    const label = `<span dir="${dir}"><b>${num ? escapeHtml(t("lot.name", { n: num })) : t("lot.noNumber")}</b>${
+      surface != null ? ` · ${formatArea(surface)}` : `<span style="color:#56605b"> · ${t("lot.noSurface")}</span>`
+    }${status ? `<br><span style="color:${statusStyle(status).text}">${statusStyle(status).label}</span>` : ""}</span>`;
     layer.bindTooltip(label, { sticky: true, direction: "top", className: "dalila-tip", offset: [0, -6] });
     layer.on({
       click: () => cb.current.onSelectLot(id),
@@ -522,7 +530,7 @@ function LotLayer({
   return (
     <GeoJSON
       ref={ref}
-      key={String(selectedZoneId)}
+      key={`${selectedZoneId}|${lang}`}
       data={features}
       style={style}
       onEachFeature={onEach}
@@ -552,7 +560,7 @@ function lotCardIcon(p: LotProps, amenities: Amenity[] | null): L.DivIcon {
   const chips = keyAmenities(amenities)
     .map(
       (a) =>
-        `<span class="dz-chip" title="${escapeHtml(a.kind_fr ?? "")}${a.label_fr ? ` · ${escapeHtml(a.label_fr)}` : ""}">${iconHtml(
+        `<span class="dz-chip" title="${escapeHtml(amenityName(a.kind_fr))}${a.label_fr ? ` · ${escapeHtml(a.label_fr)}` : ""}">${iconHtml(
           amenityIcon(a.kind_fr),
           13,
         )}<span>${escapeHtml(amenityShort(a.kind_fr))}</span><b>${escapeHtml(a.value ?? "")}</b></span>`,
@@ -562,9 +570,9 @@ function lotCardIcon(p: LotProps, amenities: Amenity[] | null): L.DivIcon {
     className: "dz-wrap",
     iconSize: [0, 0],
     iconAnchor: [0, 0],
-    html: `<div class="dz-lotcard">
+    html: `<div class="dz-lotcard" dir="${useLang.getState().lang === "ar" ? "rtl" : "ltr"}">
       <div class="dz-lotcard-head"><span class="dz-lotcard-mark">${iconHtml("pin", 14)}</span>${
-        p.num ? `Lot ${escapeHtml(p.num)}` : "Lot"
+        p.num ? escapeHtml(t("lot.name", { n: p.num })) : t("lot.noNumberShort")
       }</div>
       <div class="dz-lotcard-sub">${p.surface != null ? `${formatArea(p.surface)} · ` : ""}<span style="color:${st.text}"><i style="background:${st.fill}"></i>${st.label}</span></div>
       ${chips ? `<div class="dz-lotcard-chips">${chips}</div>` : ""}
@@ -581,6 +589,7 @@ function SelectedLotHighlight({
   selectedLotId: number | string | null;
   amenities: Amenity[] | null;
 }) {
+  const { lang } = useT();
   const f = useMemo(
     () => (selectedLotId == null ? null : features.features.find((x) => String(x.properties.id) === String(selectedLotId)) ?? null),
     [features, selectedLotId],
@@ -600,7 +609,7 @@ function SelectedLotHighlight({
         interactive={false}
         style={{ className: "dz-lot-glow", color: "#ffffff", weight: 3, opacity: 1, fill: false, dashArray: "8 6" }}
       />
-      <Marker key={`card-${id}`} position={top} icon={lotCardIcon(f.properties, amenities)} interactive={false} zIndexOffset={2000} />
+      <Marker key={`card-${id}-${lang}`} position={top} icon={lotCardIcon(f.properties, amenities)} interactive={false} zIndexOffset={2000} />
     </>
   );
 }
@@ -720,6 +729,7 @@ function MapControls({
   onBasemapChange: (b: Basemap) => void;
 }) {
   const map = useMap();
+  const { t } = useT();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (ref.current) {
@@ -737,25 +747,25 @@ function MapControls({
       style={{ top: insets.top + (insets.bottom ? 64 : 52), right: insets.right + 12 }}
     >
       {/* Plan / Satellite */}
-      <div role="group" aria-label="Fond de carte" className="dz-glass-light relative flex overflow-hidden rounded-lg p-0.5 text-[11px] font-semibold">
-        <BasemapButton active={basemap === "plan"} onClick={() => onBasemapChange("plan")} label="Plan">
+      <div role="group" aria-label={t("map.basemap")} className="dz-glass-light relative flex overflow-hidden rounded-lg p-0.5 text-[11px] font-semibold">
+        <BasemapButton active={basemap === "plan"} onClick={() => onBasemapChange("plan")} label={t("map.plan")}>
           <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" />
         </BasemapButton>
-        <BasemapButton active={basemap === "satellite"} onClick={() => onBasemapChange("satellite")} label="Satellite">
+        <BasemapButton active={basemap === "satellite"} onClick={() => onBasemapChange("satellite")} label={t("map.satellite")}>
           <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-9-9h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z" />
         </BasemapButton>
       </div>
 
       <div className="dz-glass-light relative flex flex-col overflow-hidden rounded-lg">
-        <CtrlButton label="Zoom avant" onClick={() => map.zoomIn()}>
+        <CtrlButton label={t("map.zoomIn")} onClick={() => map.zoomIn()}>
           <path d="M12 5v14M5 12h14" />
         </CtrlButton>
         <span className="mx-2 h-px bg-line" />
-        <CtrlButton label="Zoom arrière" onClick={() => map.zoomOut()}>
+        <CtrlButton label={t("map.zoomOut")} onClick={() => map.zoomOut()}>
           <path d="M5 12h14" />
         </CtrlButton>
         <span className="mx-2 h-px bg-line" />
-        <CtrlButton label="Vue d'ensemble (toutes les zones)" onClick={onReset}>
+        <CtrlButton label={t("map.overview")} onClick={onReset}>
           <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
         </CtrlButton>
       </div>

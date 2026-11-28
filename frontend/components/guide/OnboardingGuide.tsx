@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { create } from "zustand";
 import { Icon, type IconName } from "@/components/ui/Icons";
 import { cn } from "@/lib/cn";
+import { type TKey, useT } from "@/lib/i18n";
 
 const SEEN_KEY = "dalila.guide.seen";
 
@@ -19,48 +20,17 @@ export const useGuide = create<{ open: boolean; start: () => void; stop: () => v
 interface Step {
   target?: string; // data-tour value; none = centered card
   icon: IconName;
-  title: string;
-  text: string;
   extra?: "lots";
 }
 
+// Texts: guide.t0..t5 (title) and guide.x0..x5 (text) in lib/i18n.ts
 const STEPS: Step[] = [
-  {
-    icon: "compass",
-    title: "Bienvenue sur la carte de l'AFI",
-    text: "Trouvez un terrain industriel en Tunisie : zones, lots disponibles, prix et démarches. Visite rapide en 5 étapes.",
-  },
-  {
-    target: "search",
-    icon: "search",
-    title: "Cherchez et filtrez",
-    text: "Tapez un nom de zone ou de gouvernorat, puis affinez avec les filtres : gouvernorat, prix publié.",
-  },
-  {
-    target: "map",
-    icon: "pin",
-    title: "Explorez la carte",
-    text: "Chaque épingle est une zone industrielle ; un cercle numéroté regroupe plusieurs zones. Cliquez pour zoomer.",
-  },
-  {
-    target: "map",
-    icon: "grid",
-    title: "Choisissez un lot",
-    text: "Dans une zone, les lots sont colorés. Cliquez un lot : sa fiche s'affiche avec l'accès (autoroute, port) et les réseaux (gaz, électricité, télécom).",
-    extra: "lots",
-  },
-  {
-    target: "dalila",
-    icon: "chat",
-    title: "Demandez à Dalila",
-    text: "Votre assistante répond en français, arabe, tunisien (même en arabizi), anglais, allemand et turc, avec ses sources.",
-  },
-  {
-    target: "account",
-    icon: "user",
-    title: "Gardez vos conversations",
-    text: "Créez un compte : Dalila s'adresse à vous par votre nom et vous retrouvez vos échanges dans « Historique ».",
-  },
+  { icon: "compass" },
+  { target: "search", icon: "search" },
+  { target: "map", icon: "pin" },
+  { target: "map", icon: "grid", extra: "lots" },
+  { target: "dalila", icon: "chat" },
+  { target: "account", icon: "user" },
 ];
 
 type Box = { x: number; y: number; w: number; h: number } | null;
@@ -86,6 +56,7 @@ function useTargetBox(target: string | undefined, step: number): Box {
 export default function OnboardingGuide() {
   const { open, start, stop } = useGuide();
   const [step, setStep] = useState(0);
+  const { t, dir } = useT();
 
   // First visit in this browser session: start after the map has appeared.
   useEffect(() => {
@@ -114,12 +85,15 @@ export default function OnboardingGuide() {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
-      if (e.key === "ArrowRight") setStep((s) => Math.min(s + 1, STEPS.length - 1));
-      if (e.key === "ArrowLeft") setStep((s) => Math.max(s - 1, 0));
+      // Arrows follow the reading direction (right-to-left in Arabic)
+      const next = dir === "rtl" ? "ArrowLeft" : "ArrowRight";
+      const prev = dir === "rtl" ? "ArrowRight" : "ArrowLeft";
+      if (e.key === next) setStep((s) => Math.min(s + 1, STEPS.length - 1));
+      if (e.key === prev) setStep((s) => Math.max(s - 1, 0));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, close]);
+  }, [open, close, dir]);
 
   const s = STEPS[step];
   const box = useTargetBox(open ? s.target : undefined, step);
@@ -128,7 +102,7 @@ export default function OnboardingGuide() {
   const last = step === STEPS.length - 1;
   const pad = 8;
   const hole = box ? { left: box.x - pad, top: box.y - pad, width: box.w + 2 * pad, height: box.h + 2 * pad } : null;
-  const card = cardPosition(hole);
+  const card = cardPosition(hole, dir === "rtl");
 
   return (
     <div className="fixed inset-0 z-[2500]" role="dialog" aria-modal="true" aria-labelledby="guide-title">
@@ -157,25 +131,23 @@ export default function OnboardingGuide() {
             </span>
           )}
           <div className="min-w-0">
-            <p className="text-[12px] font-medium text-ink-muted">
-              Étape {step + 1} / {STEPS.length}
-            </p>
+            <p className="text-[12px] font-medium text-ink-muted">{t("guide.step", { i: step + 1, n: STEPS.length })}</p>
             <h2 id="guide-title" className="text-[18px] font-bold leading-snug text-ink">
-              {s.title}
+              {t(`guide.t${step}` as TKey)}
             </h2>
           </div>
         </div>
-        <p className="mt-3 text-[14px] leading-relaxed text-ink">{s.text}</p>
+        <p className="mt-3 text-[14px] leading-relaxed text-ink">{t(`guide.x${step}` as TKey)}</p>
         {s.extra === "lots" && (
           <div className="mt-3 flex flex-wrap gap-3 text-[13px]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-sm bg-[#22a35a]" /> Disponible
+              <span className="h-3 w-3 rounded-sm bg-[#22a35a]" /> {t("status.available")}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-sm bg-[#d9463b]" /> Non disponible
+              <span className="h-3 w-3 rounded-sm bg-[#d9463b]" /> {t("status.unavailable")}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-sm bg-accent" /> Votre choix
+              <span className="h-3 w-3 rounded-sm bg-accent" /> {t("guide.yourPick")}
             </span>
           </div>
         )}
@@ -188,11 +160,11 @@ export default function OnboardingGuide() {
           </div>
           {step > 0 ? (
             <button type="button" onClick={() => setStep(step - 1)} className="h-9 rounded-md px-3 text-[13px] font-medium text-ink-muted hover:bg-subtle hover:text-ink">
-              Retour
+              {t("common.back")}
             </button>
           ) : (
             <button type="button" onClick={close} className="h-9 rounded-md px-3 text-[13px] font-medium text-ink-muted hover:bg-subtle hover:text-ink">
-              Passer
+              {t("guide.skip")}
             </button>
           )}
           <button
@@ -201,8 +173,8 @@ export default function OnboardingGuide() {
             onClick={() => (last ? close() : setStep(step + 1))}
             className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand-700 px-4 text-[13px] font-semibold text-white hover:bg-brand-800"
           >
-            {last ? "C'est parti" : step === 0 ? "Commencer" : "Suivant"}
-            {!last && <Icon name="send" size={15} />}
+            {last ? t("guide.done") : step === 0 ? t("guide.start") : t("guide.next")}
+            {!last && <Icon name="send" size={15} className="rtl:-scale-x-100" />}
           </button>
         </div>
       </div>
@@ -211,7 +183,7 @@ export default function OnboardingGuide() {
 }
 
 /** Put the card beside the lit part (right, left, below or above), or centered. */
-function cardPosition(hole: { left: number; top: number; width: number; height: number } | null): React.CSSProperties {
+function cardPosition(hole: { left: number; top: number; width: number; height: number } | null, rtl = false): React.CSSProperties {
   const W = 360;
   const M = 16;
   if (!hole || typeof window === "undefined") return { left: "50%", top: "50%", transform: "translate(-50%, -50%)" };
@@ -222,8 +194,11 @@ function cardPosition(hole: { left: number; top: number; width: number; height: 
   const vert: React.CSSProperties = lower
     ? { bottom: Math.max(M, vh - hole.top - hole.height) }
     : { top: Math.max(M, hole.top) };
-  if (hole.left + hole.width + M + W <= vw - M && hole.width < vw * 0.6) return { left: hole.left + hole.width + M, ...vert };
-  if (hole.left - M - W >= M && hole.width < vw * 0.6) return { left: hole.left - M - W, ...vert };
+  const right = hole.left + hole.width + M + W <= vw - M && hole.width < vw * 0.6 ? { left: hole.left + hole.width + M, ...vert } : null;
+  const left = hole.left - M - W >= M && hole.width < vw * 0.6 ? { left: hole.left - M - W, ...vert } : null;
+  // Reading side first: beside the target, toward the page's inside
+  const beside = rtl ? (left ?? right) : (right ?? left);
+  if (beside) return beside;
   if (hole.top + hole.height + 260 <= vh) return { left: Math.min(Math.max(M, hole.left), vw - W - M), top: hole.top + hole.height + M };
   // Big area (the map): card in its middle
   return { left: hole.left + hole.width / 2, top: hole.top + hole.height / 2, transform: "translate(-50%, -50%)" };

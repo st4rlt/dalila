@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import Spinner from "./Spinner";
+import { t } from "@/lib/i18n";
 
 /** Centered message for empty panels. */
 export function EmptyState({
@@ -36,8 +37,8 @@ export function LoadingState({ label = "Chargement…", className }: { label?: s
 
 /** Friendly error. Never pass raw error text or stack traces here. */
 export function ErrorState({
-  title = "Une erreur est survenue",
-  description = "Veuillez réessayer dans un instant.",
+  title = t("common.error"),
+  description = t("common.tryLater"),
   action,
   className,
 }: {

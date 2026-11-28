@@ -7,6 +7,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { useMapStore } from "@/lib/store";
+import { useT } from "@/lib/i18n";
 import ChatPanel from "./ChatPanel";
 import DalilaReaction, { useDalilaReaction } from "./DalilaReaction";
 
@@ -20,6 +21,7 @@ export default function ChatLauncher() {
   const windowRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(open);
+  const { t } = useT();
 
   // A small "Une question ?" hint next to the bubble, once per browser session.
   useEffect(() => {
@@ -89,12 +91,12 @@ export default function ChatLauncher() {
       <div
         ref={windowRef}
         role="dialog"
-        aria-label="Discuter avec Dalila"
+        aria-label={t("chat.dialog")}
         aria-hidden={!open}
         className={cn(
           "dz-chat-window fixed z-[1500] flex flex-col",
           // phone/tablet: full screen; desktop: floating window above the bubble
-          "inset-0 lg:inset-auto lg:bottom-[104px] lg:right-6 lg:h-[min(660px,calc(100dvh-196px))] lg:w-[400px]",
+          "inset-0 lg:inset-auto lg:bottom-[104px] lg:end-6 lg:h-[min(660px,calc(100dvh-196px))] lg:w-[400px]",
           open ? "dz-chat-open" : "dz-chat-closed",
         )}
       >
@@ -103,15 +105,15 @@ export default function ChatLauncher() {
 
       {/* Greeting hint */}
       {greeting && !open && !reaction.visible && (
-        <div className="dz-greeting fixed bottom-[42px] max-lg:hidden right-[100px] z-[1500] flex items-center gap-2 dz-glass-light rounded-lg rounded-br-xs py-2 pl-3.5 pr-2 text-sm">
-          <button type="button" onClick={toggle} className="text-left text-ink">
-            <span className="font-bold text-brand-700">Une question ?</span>
-            <span className="text-ink-muted"> Demandez à Dalila</span>
+        <div className="dz-greeting fixed bottom-[42px] max-lg:hidden end-[100px] z-[1500] flex items-center gap-2 dz-glass-light rounded-lg rounded-ee-xs py-2 ps-3.5 pe-2 text-sm">
+          <button type="button" onClick={toggle} className="text-start text-ink">
+            <span className="font-bold text-brand-700">{t("chat.greetQ")}</span>
+            <span className="text-ink-muted">{t("chat.greetAsk")}</span>
           </button>
           <button
             type="button"
             onClick={dismissGreeting}
-            aria-label="Masquer"
+            aria-label={t("common.hide")}
             className="grid h-6 w-6 place-items-center rounded-md text-xs text-ink-faint hover:bg-white/60 hover:text-ink"
           >
             ✕
@@ -129,11 +131,11 @@ export default function ChatLauncher() {
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        aria-label={open ? "Fermer la discussion avec Dalila" : "Ouvrir la discussion avec Dalila"}
-        title={open ? "Fermer" : "Demander à Dalila"}
+        aria-label={open ? t("chat.closeChat") : t("chat.open")}
+        title={open ? t("common.close") : t("header.ask")}
         className={cn(
           // Glass rim around a solid (opaque) head
-          "dz-bubble dz-glass-light fixed bottom-6 right-6 z-[1600] h-[72px] w-[72px] rounded-full p-[6px]",
+          "dz-bubble dz-glass-light fixed bottom-6 end-6 z-[1600] h-[72px] w-[72px] rounded-full p-[6px]",
           reaction.visible && "dz-bubble-notice",
           open && "max-lg:hidden", // on phone the window is full screen and has its own close button
         )}

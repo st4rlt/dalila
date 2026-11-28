@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { getZoneLots, getZones } from "./api";
 import { useMapStore } from "./store";
 import type { ZoneSummary } from "./types";
+import { translate, useLang, zoneLabel } from "./i18n";
 
 let zonesPromise: Promise<ZoneSummary[]> | null = null;
 function cachedZones(): Promise<ZoneSummary[]> {
@@ -19,12 +20,13 @@ function cachedZones(): Promise<ZoneSummary[]> {
 export function useSelectionLabel(): { zone: string | null; lot: string | null } {
   const zoneId = useMapStore((s) => s.selectedZoneId);
   const lotId = useMapStore((s) => s.selectedLotId);
+  const lang = useLang((s) => s.lang);
   const [labels, setLabels] = useState<{ key: string; zone: string | null; lot: string | null }>({
     key: "",
     zone: null,
     lot: null,
   });
-  const key = `${zoneId ?? ""}|${lotId ?? ""}`;
+  const key = `${zoneId ?? ""}|${lotId ?? ""}|${lang}`;
 
   useEffect(() => {
     if (zoneId == null) return;
@@ -35,9 +37,9 @@ export function useSelectionLabel(): { zone: string | null; lot: string | null }
         let lot: string | null = null;
         if (lotId != null) {
           const l = (await getZoneLots(zoneId)).find((x) => String(x.id) === String(lotId));
-          lot = l ? l.num || "sans numéro" : null;
+          lot = l ? l.num || translate(lang, "lot.noNumberShort") : null;
         }
-        if (alive) setLabels({ key, zone: zone ? zone.name_fr || zone.name_ar : null, lot });
+        if (alive) setLabels({ key, zone: zone ? zoneLabel(zone, lang) : null, lot });
       } catch {
         if (alive) setLabels({ key, zone: null, lot: null });
       }
@@ -45,7 +47,7 @@ export function useSelectionLabel(): { zone: string | null; lot: string | null }
     return () => {
       alive = false;
     };
-  }, [key, zoneId, lotId]);
+  }, [key, zoneId, lotId, lang]);
 
   if (zoneId == null || labels.key !== key) return { zone: null, lot: null };
   return { zone: labels.zone, lot: labels.lot };

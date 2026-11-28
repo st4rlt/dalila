@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { getZoneLots, getZones } from "@/lib/api";
 import { useMapStore } from "@/lib/store";
 import type { Lot, ZoneId, ZoneSummary } from "@/lib/types";
+import { type Lang, type TKey, numberLocale, translate, useLang, zoneLabel } from "@/lib/i18n";
 
 export interface SelectionFacts {
   zone: { id: ZoneId; name_fr: string; name_ar: string | null };
@@ -20,10 +21,10 @@ export interface SelectionFacts {
 /** Lot status labels exist only for the backend's documented values (PROGRESS.md "Lot status rule"). */
 export type LotStatus = "available" | "auction" | "unavailable";
 const KNOWN_STATUS = new Set<string>(["available", "auction", "unavailable"]);
-export const STATUS_LABEL: Record<LotStatus, string> = {
-  available: "Disponible",
-  auction: "Aux enchères",
-  unavailable: "Non disponible",
+export const STATUS_KEY: Record<LotStatus, TKey> = {
+  available: "status.available",
+  auction: "status.auction",
+  unavailable: "status.unavailable",
 };
 
 // ---------- cached reads ----------
@@ -107,44 +108,36 @@ export function useSelectionFacts(): FactsState {
 }
 
 // ---------- wording ----------
-const fmt = new Intl.NumberFormat("fr-FR");
-export const zoneName = (z: { name_fr: string; name_ar: string | null }) => z.name_fr || z.name_ar || "";
+/** Zone name in the interface language. */
+export const zoneName = (z: { name_fr: string; name_ar: string | null }, lang: Lang = useLang.getState().lang) => zoneLabel(z, lang);
 
 /** One short sentence in Dalila's voice about what the user is looking at. Facts only. */
-export function reactionText(f: SelectionFacts): string {
-  const name = zoneName(f.zone);
+export function reactionText(f: SelectionFacts, lang: Lang): string {
+  const fmt = new Intl.NumberFormat(numberLocale(lang));
+  const z = zoneName(f.zone, lang);
   if (f.lot) {
-    const lotName = f.lot.num ? `le lot ${f.lot.num}` : "un lot sans numéro";
-    const surface = f.lot.surface != null ? ` : ${fmt.format(f.lot.surface)} m²` : "";
-    return `Vous regardez ${lotName} de ${name}${surface}.`;
+    const s = f.lot.surface != null ? ` : ${fmt.format(f.lot.surface)} m²` : "";
+    const sep = lang === "fr" ? s : s.replace(" : ", ": ");
+    return f.lot.num ? translate(lang, "react.lot", { l: f.lot.num, z, s: sep }) : translate(lang, "react.lotNoNum", { z, s: sep });
   }
-  if (f.lotCount == null) return `Vous regardez la zone ${name}.`;
-  if (f.lotCount === 0) return `${name} : aucun lot n'est enregistré pour cette zone.`;
+  if (f.lotCount == null) return translate(lang, "react.zone", { z });
+  if (f.lotCount === 0) return translate(lang, "react.noLots", { z });
   const av = f.available ?? 0;
-  return `${name} : ${fmt.format(f.lotCount)} lots, dont ${fmt.format(av)} ${av > 1 ? "disponibles" : "disponible"}.`;
+  return translate(lang, av > 1 ? "react.counts" : "react.counts1", { z, n: fmt.format(f.lotCount), a: fmt.format(av) });
 }
 
 /**
- * Two or three questions about the selection. They name the zone and the lot explicitly: the
- * backend contract has no "map selection" field, so the question must stand on its own.
- * No question presumes an answer (price, availability).
+ * Two or three questions about the selection, in the interface language. They name the zone and
+ * the lot explicitly: the backend contract has no "map selection" field, so the question must
+ * stand on its own. No question presumes an answer (price, availability).
  */
-export function contextQuestions(f: SelectionFacts): string[] {
-  const name = zoneName(f.zone);
-  if (f.lot) {
-    const lot = f.lot.num ? `le lot ${f.lot.num}` : "ce lot";
-    const Lot = f.lot.num ? `Le lot ${f.lot.num}` : "Ce lot";
-    return [
-      `${Lot} à ${name} est-il disponible ?`,
-      `Quelle est la surface du ${lot.replace(/^le /, "")} à ${name} ?`,
-      `Quelles sont les démarches pour obtenir ${lot} à ${name} ?`,
-    ];
+export function contextQuestions(f: SelectionFacts, lang: Lang): string[] {
+  const z = zoneName(f.zone, lang);
+  if (f.lot?.num) {
+    const l = f.lot.num;
+    return [translate(lang, "q.lotAvailable", { l, z }), translate(lang, "q.lotSurface", { l, z }), translate(lang, "q.lotSteps", { l, z })];
   }
-  return [
-    `Quels lots sont disponibles à ${name} ?`,
-    `Quel est le prix du terrain à ${name} ?`,
-    `Que savez-vous sur ${name} ?`,
-  ];
+  return [translate(lang, "q.zoneLots", { z }), translate(lang, "q.zonePrice", { z }), translate(lang, "q.zoneAbout", { z })];
 }
 
 // ---------- answer tags -> map ----------

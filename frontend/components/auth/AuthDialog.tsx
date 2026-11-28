@@ -7,6 +7,7 @@ import { AuthError, useAuth } from "@/lib/auth";
 import { Icon } from "@/components/ui/Icons";
 import Spinner from "@/components/ui/Spinner";
 import { cn } from "@/lib/cn";
+import { useT } from "@/lib/i18n";
 
 export default function AuthDialog() {
   const dialog = useAuth((s) => s.dialog);
@@ -24,6 +25,7 @@ function AuthForm({ mode, onMode, onClose }: { mode: "login" | "register"; onMod
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const first = useRef<HTMLInputElement>(null);
+  const { t } = useT();
 
   useEffect(() => {
     first.current?.focus();
@@ -34,10 +36,10 @@ function AuthForm({ mode, onMode, onClose }: { mode: "login" | "register"; onMod
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (mode === "register" && name.trim().length < 2) return setError("Indiquez votre nom (2 caractères minimum).");
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setError("Indiquez une adresse e-mail valide.");
-    if (mode === "register" && password.length < 8) return setError("Le mot de passe doit faire au moins 8 caractères.");
-    if (!password) return setError("Indiquez votre mot de passe.");
+    if (mode === "register" && name.trim().length < 2) return setError(t("auth.errName"));
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setError(t("auth.errEmail"));
+    if (mode === "register" && password.length < 8) return setError(t("auth.errPassword8"));
+    if (!password) return setError(t("auth.errPassword"));
     setBusy(true);
     setError("");
     try {
@@ -45,7 +47,7 @@ function AuthForm({ mode, onMode, onClose }: { mode: "login" | "register"; onMod
       else await register(name.trim(), email.trim(), password);
       onClose();
     } catch (err) {
-      setError(err instanceof AuthError ? err.message : "Une erreur est survenue. Réessayez.");
+      setError(err instanceof AuthError ? err.message : t("auth.errGeneric"));
     } finally {
       setBusy(false);
     }
@@ -58,18 +60,14 @@ function AuthForm({ mode, onMode, onClose }: { mode: "login" | "register"; onMod
       <div role="dialog" aria-modal="true" aria-labelledby="auth-title" className="dz-panel-in w-full max-w-[400px] rounded-2xl bg-surface p-6 shadow-[var(--shadow-pop)]">
         <div className="flex items-start justify-between">
           <Image src="/afi-logo-transparent.png" alt="AFI" width={46} height={44} className="h-10" style={{ width: "auto" }} />
-          <button type="button" onClick={onClose} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink">
+          <button type="button" onClick={onClose} aria-label={t("common.close")} className="grid h-9 w-9 place-items-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink">
             <Icon name="x" size={18} />
           </button>
         </div>
         <h2 id="auth-title" className="mt-4 text-[21px] font-bold text-ink">
-          {mode === "login" ? "Bon retour parmi nous" : "Créer votre compte"}
+          {mode === "login" ? t("auth.welcomeBack") : t("auth.createTitle")}
         </h2>
-        <p className="mt-1 text-[14px] text-ink-muted">
-          {mode === "login"
-            ? "Connectez-vous pour retrouver vos conversations avec Dalila."
-            : "Dalila retiendra vos conversations et s'adressera à vous par votre nom."}
-        </p>
+        <p className="mt-1 text-[14px] text-ink-muted">{mode === "login" ? t("auth.loginIntro") : t("auth.registerIntro")}</p>
 
         <div role="tablist" className="mt-5 grid grid-cols-2 rounded-full bg-canvas p-1">
           {(["login", "register"] as const).map((m) => (
@@ -81,7 +79,7 @@ function AuthForm({ mode, onMode, onClose }: { mode: "login" | "register"; onMod
               onClick={() => onMode(m)}
               className={cn("h-9 rounded-full text-[14px] font-medium transition-colors", mode === m ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink")}
             >
-              {m === "login" ? "Se connecter" : "Créer un compte"}
+              {m === "login" ? t("auth.login") : t("auth.register")}
             </button>
           ))}
         </div>
@@ -89,16 +87,17 @@ function AuthForm({ mode, onMode, onClose }: { mode: "login" | "register"; onMod
         <form onSubmit={submit} className="mt-5 space-y-3" noValidate>
           {mode === "register" && (
             <label className="block">
-              <span className="mb-1 block text-[13px] font-medium text-ink">Nom complet</span>
+              <span className="mb-1 block text-[13px] font-medium text-ink">{t("auth.name")}</span>
               <input ref={first} className={field} value={name} onChange={(e) => (setName(e.target.value), setError(""))} autoComplete="name" dir="auto" maxLength={80} />
             </label>
           )}
           <label className="block">
-            <span className="mb-1 block text-[13px] font-medium text-ink">E-mail</span>
+            <span className="mb-1 block text-[13px] font-medium text-ink">{t("auth.email")}</span>
             <input
               ref={mode === "login" ? first : undefined}
               className={field}
               type="email"
+              dir="ltr"
               value={email}
               onChange={(e) => (setEmail(e.target.value), setError(""))}
               autoComplete="email"
@@ -106,16 +105,17 @@ function AuthForm({ mode, onMode, onClose }: { mode: "login" | "register"; onMod
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[13px] font-medium text-ink">Mot de passe</span>
+            <span className="mb-1 block text-[13px] font-medium text-ink">{t("auth.password")}</span>
             <input
               className={field}
               type="password"
+              dir="ltr"
               value={password}
               onChange={(e) => (setPassword(e.target.value), setError(""))}
               autoComplete={mode === "login" ? "current-password" : "new-password"}
               maxLength={128}
             />
-            {mode === "register" && <span className="mt-1 block text-[12px] text-ink-muted">8 caractères minimum</span>}
+            {mode === "register" && <span className="mt-1 block text-[12px] text-ink-muted">{t("auth.min8")}</span>}
           </label>
           {error && (
             <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-[13px] text-danger">
@@ -128,7 +128,7 @@ function AuthForm({ mode, onMode, onClose }: { mode: "login" | "register"; onMod
             className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 text-[15px] font-semibold text-white hover:bg-brand-800 disabled:opacity-60"
           >
             {busy && <Spinner size="sm" />}
-            {mode === "login" ? "Se connecter" : "Créer mon compte"}
+            {mode === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
           </button>
         </form>
       </div>

@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { mockChatService } from "./mockService";
 import { streamChat } from "./sse";
 import type { ChatService } from "./types";
+import { t } from "@/lib/i18n";
 
 const HISTORY_ITEM_MAX = 4000; // backend HistoryItem.content max_length
 
@@ -34,12 +35,7 @@ const backendChatService: ChatService = {
   },
   async suggestions() {
     // Generic starters; zone-specific questions come from the map selection (lib/chat/context.ts).
-    return [
-      "Quelles zones industrielles ont des lots disponibles ?",
-      "Je cherche un terrain de 2 000 à 5 000 m² à Sfax",
-      "Quelles sont les missions de l'AFI ?",
-      "Comment contacter l'AFI ?",
-    ];
+    return [t("q.s1"), t("q.s2"), t("q.s3"), t("q.s4")];
   },
 };
 
