@@ -20,6 +20,28 @@ _MD = re.compile(r"(\*\*|__|`|^#{1,6}\s*|^\s*[-*•]\s+|^\s*>\s*)", re.M)
 _PHONE = re.compile(r"\+?\d[\d ]{7,}\d")
 
 
+_TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
+
+
+def _tables(text: str) -> str:
+    """Markdown tables are read row by row ("cell, cell, cell."); the header row and the |---| line
+    are not read."""
+    lines = text.split("\n")
+    out: list[str] = []
+    for i, line in enumerate(lines):
+        if _TABLE_SEP.match(line):
+            continue
+        if line.strip().startswith("|"):
+            if i + 1 < len(lines) and _TABLE_SEP.match(lines[i + 1]):
+                continue  # header row
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            cells = [c for c in cells if c and c not in ("—", "-")]
+            out.append(", ".join(cells) + "." if cells else "")
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
 def _tag_label(m: re.Match) -> str:
     kind, body = m.group(1), m.group(2)
     if kind == "CHOIX":
@@ -167,7 +189,7 @@ def spoken_text(answer: str, lang: str) -> str:
     """Text to read aloud for one answer (lang = the answer's language code)."""
     lang = lang if lang in LANGS else "fr"
     arabizi = is_arabizi(answer, lang)
-    text = _TAG.sub(_tag_label, answer)
+    text = _tables(_TAG.sub(_tag_label, answer))
     text = _MD_LINK.sub(r"\1", text)
     text = _drop_contact(text, lang, arabizi)
     text = _MD.sub("", text)

@@ -41,6 +41,8 @@ docker-compose.yml
 - `POST /chat` in: `{message, history, lang?}` (message <= 500 chars, history <= 20)
   out: streamed text (SSE), then a final event `{message, lang, script, tags, sources, log_id}`
 - Tags inside answers: `[[ZONE:id:nom]]`, `[[LOT:id:nom]]`, `[[CHOIX:texte]]`, `[[PDF:url:libelle]]`
+- Answers are Markdown. When the user asks for a table (or a side-by-side comparison), Dalila writes a
+  Markdown table (<= 4 columns, <= 8 rows, tags allowed in cells); the chat renders it, the voice reads it row by row.
 - `GET /zones` -> `[{id, name_fr, name_ar, governorate, lat, lng, price_m2}]`
 - `GET /zones/{id}`, `GET /zones/{id}/lots` -> `[{id, num, surface, status, coordinates}]`
 - `POST /feedback {log_id, useful}`, `GET /admin/unanswered`, `GET /admin/scores`

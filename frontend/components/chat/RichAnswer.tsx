@@ -201,12 +201,14 @@ export default function RichAnswer({
     h3: ({ children }) => <p className="mb-1 font-semibold">{children}</p>,
     code: ({ children }) => <code className="rounded bg-brand-50 px-1 text-[0.92em]">{children}</code>,
     table: ({ children }) => (
-      <div className="mb-2 overflow-x-auto last:mb-0">
-        <table className="w-full border-collapse text-[13px]">{children}</table>
+      <div className="my-2 overflow-x-auto rounded-lg border border-line bg-white first:mt-0 last:mb-0">
+        <table className="w-full border-collapse text-[12.5px]">{children}</table>
       </div>
     ),
-    th: ({ children }) => <th className="border border-line px-2 py-1 text-start font-semibold">{children}</th>,
-    td: ({ children }) => <td className="border border-line px-2 py-1">{children}</td>,
+    thead: ({ children }) => <thead className="bg-[#0f4c5c] text-white">{children}</thead>,
+    tr: ({ children }) => <tr className="border-t border-line first:border-t-0 even:bg-brand-50/60">{children}</tr>,
+    th: ({ children }) => <th className="whitespace-nowrap px-2.5 py-1.5 text-start font-semibold">{children}</th>,
+    td: ({ children }) => <td className="px-2.5 py-1.5 align-top">{children}</td>,
     img: () => null, // no images from answers
   };
 

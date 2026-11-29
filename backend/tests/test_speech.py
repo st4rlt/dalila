@@ -65,3 +65,12 @@ def test_speech_parts_start_short_and_keep_every_sentence():
     assert len(parts[0]) <= 160
     assert " ".join(parts).split() == text.split()  # nothing lost or added
     assert speech_parts("Une seule phrase.") == ["Une seule phrase."]
+
+
+def test_table_is_read_row_by_row():
+    answer = ("Voici la comparaison :\n| Zone | Prix | Lots |\n|---|---:|---|\n"
+              "| [[ZONE:1:Bizerte]] | 100 TND/m² | 3 |\n| [[ZONE:2:Sfax]] | — | 5 |")
+    said = spoken_text(answer, "fr")
+    assert "|" not in said and "---" not in said and "Prix" not in said
+    assert "Bizerte, 100 TND/m², 3." in said
+    assert "Sfax, 5." in said
