@@ -98,7 +98,7 @@ export default function ChatLauncher() {
         className={cn(
           "dz-chat-window fixed z-[1500] flex flex-col",
           // phone/tablet: full screen; desktop: floating window above the bubble
-          "inset-0 lg:inset-auto lg:bottom-[104px] lg:end-6 lg:h-[min(660px,calc(100dvh-196px))] lg:w-[400px]",
+          "inset-0 lg:inset-auto lg:bottom-[122px] lg:end-6 lg:h-[min(640px,calc(100dvh-268px))] lg:w-[400px]",
           open ? "dz-chat-open" : "dz-chat-closed",
         )}
       >
@@ -137,33 +137,22 @@ export default function ChatLauncher() {
         title={open ? t("common.close") : t("header.ask")}
         className={cn(
           // Glass rim around a solid (opaque) head
-          "dz-bubble dz-glass-light fixed bottom-6 end-6 z-[1600] h-[72px] w-[72px] rounded-full p-[6px]",
+          "dz-bubble dz-bubble-ring fixed bottom-6 end-6 z-[1600] h-[86px] w-[86px] rounded-full p-[6px]",
           reaction.visible && "dz-bubble-notice",
           speaking && "dz-speaking",
           open && "max-lg:hidden", // on phone the window is full screen and has its own close button
         )}
       >
-        <span className="relative block h-full w-full overflow-hidden rounded-full bg-white shadow-[0_2px_8px_rgb(14_58_92/0.3)] ring-1 ring-brand-700/40">
+        <span className="relative block h-full w-full overflow-hidden rounded-full bg-white shadow-[0_2px_8px_rgb(14_58_92/0.3)] ring-2 ring-white">
           <Image
             src="/dalila-head.png"
             alt=""
             fill
             sizes="60px"
-            className={cn("object-cover transition-transform duration-300", open && "scale-90 opacity-0")}
+            className="object-cover"
           />
-          {/* Close icon replaces the face while the window is open */}
-          <span
-            className={cn(
-              "absolute inset-0 grid place-items-center bg-brand-700 text-white transition-opacity duration-300",
-              open ? "opacity-100" : "opacity-0",
-            )}
-            aria-hidden
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </span>
         </span>
+        <span className="absolute end-1.5 top-1.5 h-4 w-4 rounded-full bg-[#22c55e] ring-[3px] ring-white" aria-hidden />
       </button>
     </>
   );

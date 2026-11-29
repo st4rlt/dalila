@@ -28,6 +28,14 @@ const SATELLITE = {
   attribution: "Imagerie &copy; Esri, Maxar, Earthstar Geographics, GIS User Community",
 };
 
+// Plan, country scale (zoom <= 8): Esri World Physical (blue sea, natural relief, no labels)
+// + Esri place names. Closer (zoom >= 9): the street map below, unfiltered (vivid colors).
+const PHYSICAL = {
+  url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/{z}/{y}/{x}",
+  attribution: "Relief &copy; Esri, US National Park Service",
+  maxZoom: 8,
+};
+
 const TILES = [
   {
     url: "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
@@ -102,7 +110,6 @@ export default function LeafletMap(props: LeafletMapProps) {
   return (
     // Leaflet positions its tiles and controls for left-to-right pages: keep the map itself LTR.
     <div dir="ltr" className="h-full w-full">
-      <DuotoneFilter />
       <MapContainer
         center={TUNISIA_CENTER}
         zoom={6}
@@ -134,8 +141,15 @@ export default function LeafletMap(props: LeafletMapProps) {
             <TileLayer key="sat-labels" url={SATELLITE.labels} maxNativeZoom={18} maxZoom={19} />
           </>
         ) : (
+          <>
+          <TileLayer key="physical" url={PHYSICAL.url} attribution={PHYSICAL.attribution} maxNativeZoom={PHYSICAL.maxZoom} maxZoom={PHYSICAL.maxZoom} />
+          {/* Place names under the neighbours' white veil: Tunisia's names read best */}
+          <Pane name="place-labels" style={{ zIndex: 248, pointerEvents: "none" }}>
+            <TileLayer key="physical-labels" url={SATELLITE.labels} maxNativeZoom={PHYSICAL.maxZoom} maxZoom={PHYSICAL.maxZoom} />
+          </Pane>
           <TileLayer
             key={tileSource}
+            minZoom={PHYSICAL.maxZoom + 1}
             attribution={TILES[tileSource].attribution}
             url={TILES[tileSource].url}
             subdomains="abc"
@@ -160,13 +174,18 @@ export default function LeafletMap(props: LeafletMapProps) {
               },
             }}
           />
+          </>
         )}
 
+        {/* Neighbours softly veiled in white, Tunisia tinted green (multiply keeps relief and roads) */}
+        <Pane name="countries-veil" style={{ zIndex: 249, pointerEvents: "none" }}>
+          <CountriesLayer satellite={props.basemap === "satellite"} part="neighbours" />
+        </Pane>
         <Pane
           name="countries"
           style={{ zIndex: 250, mixBlendMode: props.basemap === "satellite" ? "normal" : "multiply", pointerEvents: "none" }}
         >
-          <CountriesLayer satellite={props.basemap === "satellite"} />
+          <CountriesLayer satellite={props.basemap === "satellite"} part="tunisia" />
         </Pane>
 
         {lotFeatures && <LotLayer {...props} features={lotFeatures} />}
@@ -185,10 +204,10 @@ export default function LeafletMap(props: LeafletMapProps) {
 }
 
 /* ----------------------------------------------------------------------------------------- */
-/* Base map color: luminance -> AFI dark blue .. very light blue                              */
+/* (old) calm duotone base map, kept unused for reference                                      */
 /* ----------------------------------------------------------------------------------------- */
 
-function DuotoneFilter() {
+export function DuotoneFilter() {
   // 4 stops: dark text and roads -> charcoal green (readable), mid tones -> stone,
   // the light background -> ivory. Calm, so markers and lots carry the color.
   return (
@@ -238,7 +257,7 @@ function zoneIcon(state: "idle" | "hover" | "selected", hasLots: boolean): L.Div
 }
 
 function clusterIcon(count: number, hot: boolean): L.DivIcon {
-  const size = count < 5 ? 30 : count < 15 ? 36 : 44;
+  const size = count < 5 ? 38 : count < 15 ? 44 : 52;
   return cachedIcon(`c:${count}:${hot}`, () =>
     L.divIcon({
       className: "dz-wrap",
@@ -387,26 +406,11 @@ function ZoneTip({ zone }: { zone: ZoneSummary }) {
 // Light colors, drawn with mix-blend-mode: multiply over the blue base map, so roads and
 // labels stay readable through the color. Neighbours alternate blue / orange so that two
 // countries that touch never share a color.
-const COUNTRY_FILL: Record<string, string> = {
-  tn: "#e2ecdf", // pale sage: Tunisia is the subject
-  // Neighbours: two quiet stone tones (touching countries never share one)
-  dz: "#e6e2d8",
-  ly: "#ece8df",
-  it: "#e6e2d8",
-  mt: "#ece8df",
-  ma: "#ece8df",
-  eg: "#e6e2d8",
-  ne: "#e6e2d8",
-  ml: "#ece8df",
-  td: "#e6e2d8",
-  fr: "#ece8df",
-  es: "#e6e2d8",
-  gr: "#ece8df",
-};
+const TUNISIA_FILL = "#9fd98a"; // vivid green (multiplied over the relief)
 
 type CountryProps = { code: string; name: string };
 
-function CountriesLayer({ satellite }: { satellite: boolean }) {
+function CountriesLayer({ satellite, part }: { satellite: boolean; part: "tunisia" | "neighbours" }) {
   const map = useMap();
   const [data, setData] = useState<FeatureCollection<Geometry, CountryProps> | null>(null);
   const [zoom, setZoom] = useState(() => map.getZoom());
@@ -436,21 +440,27 @@ function CountriesLayer({ satellite }: { satellite: boolean }) {
         // Real imagery: no color fill, just Tunisia's border in AFI green
         return { fill: false, stroke: tn, color: "#9fd3b4", weight: 2, opacity: 0.9 * Math.max(strength, 0.5), interactive: false };
       }
-      return {
-        fillColor: COUNTRY_FILL[code] ?? "#e6e2d8",
-        fillOpacity: strength,
-        color: tn ? "#3f7a68" : "#fffdf8",
-        weight: tn ? 1.5 : 1,
-        opacity: tn ? 0.7 * strength : 0.5 * strength,
-        interactive: false,
-      };
+      if (tn) {
+        return { fillColor: TUNISIA_FILL, fillOpacity: 0.85 * strength, color: "#2f8f4e", weight: 2, opacity: 0.8 * strength, interactive: false };
+      }
+      // Neighbours: a white veil, so Tunisia stands out (as in the AFI mockup)
+      return { fillColor: "#ffffff", fillOpacity: 0.42 * strength, color: "#ffffff", weight: 1, opacity: 0.6 * strength, interactive: false };
     },
     [strength, satellite],
   );
 
   if (!data) return null;
+  if (satellite && part === "neighbours") return null;
   // Not blended on satellite (multiply would darken the imagery)
-  return <GeoJSON key={satellite ? "sat" : "plan"} data={data} style={style} interactive={false} />;
+  return (
+    <GeoJSON
+      key={`${satellite ? "sat" : "plan"}-${part}`}
+      data={data}
+      style={style}
+      filter={(f: Feature<Geometry, CountryProps>) => (f.properties.code === "tn") === (part === "tunisia")}
+      interactive={false}
+    />
+  );
 }
 
 /* ----------------------------------------------------------------------------------------- */
@@ -742,12 +752,12 @@ function MapControls({
     <div
       ref={ref}
       className="absolute z-[1000] flex flex-col items-end gap-2 transition-[right] duration-300"
-      // Top right, under the legend: the bottom-right corner belongs to Dalila (bubble, card, chat).
+      // Top right (the key is centered): the bottom-right corner belongs to Dalila (bubble, card, chat).
       // Phones (bottom sheet): a little lower, under Dalila's one-line reaction bar.
-      style={{ top: insets.top + (insets.bottom ? 64 : 52), right: insets.right + 12 }}
+      style={{ top: insets.top + (insets.bottom ? 64 : 12), right: insets.right + 12 }}
     >
       {/* Plan / Satellite */}
-      <div role="group" aria-label={t("map.basemap")} className="dz-glass-light relative flex overflow-hidden rounded-lg p-0.5 text-[11px] font-semibold">
+      <div role="group" aria-label={t("map.basemap")} className="dz-float relative flex overflow-hidden rounded-full p-1 text-[12px] font-semibold">
         <BasemapButton active={basemap === "plan"} onClick={() => onBasemapChange("plan")} label={t("map.plan")}>
           <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" />
         </BasemapButton>
@@ -756,15 +766,13 @@ function MapControls({
         </BasemapButton>
       </div>
 
-      <div className="dz-glass-light relative flex flex-col overflow-hidden rounded-lg">
+      <div className="dz-float relative flex flex-col overflow-hidden rounded-2xl py-1">
         <CtrlButton label={t("map.zoomIn")} onClick={() => map.zoomIn()}>
           <path d="M12 5v14M5 12h14" />
         </CtrlButton>
-        <span className="mx-2 h-px bg-line" />
         <CtrlButton label={t("map.zoomOut")} onClick={() => map.zoomOut()}>
           <path d="M5 12h14" />
         </CtrlButton>
-        <span className="mx-2 h-px bg-line" />
         <CtrlButton label={t("map.overview")} onClick={onReset}>
           <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
         </CtrlButton>
@@ -791,8 +799,8 @@ function BasemapButton({
       aria-pressed={active}
       title={label}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 transition-colors",
-        active ? "bg-brand-700 text-white shadow-sm" : "text-brand-700 hover:bg-subtle",
+        "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 transition-colors",
+        active ? "bg-[#0f4c5c] text-white shadow-sm" : "text-ink hover:bg-subtle",
       )}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
@@ -819,7 +827,7 @@ function CtrlButton({ label, onClick, children }: { label: string; onClick: () =
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="grid h-9 w-9 place-items-center text-brand-700 transition-colors hover:bg-subtle"
+      className="grid h-10 w-10 place-items-center text-[#0f4c5c] transition-colors hover:bg-subtle"
     >
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         {children}

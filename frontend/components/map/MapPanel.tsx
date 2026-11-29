@@ -12,6 +12,7 @@ import type { Basemap, MapInsets } from "./LeafletMap";
 import ZonePanel, { PANEL_WIDTH } from "./ZonePanel";
 import { STATUS_STYLE, surfaceStats } from "./mapUtils";
 import { t, useT } from "@/lib/i18n";
+import { cn } from "@/lib/cn";
 
 // Leaflet touches `window`, so it is only loaded in the browser.
 const LeafletMap = dynamic(() => import("./LeafletMap"), {
@@ -83,6 +84,8 @@ export default function MapPanel() {
   const [hoveredZoneId, setHoveredZoneId] = useState<ZoneId | null>(null);
   const [hoveredLotId, setHoveredLotId] = useState<number | string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const listOpen = useMapStore((s) => s.listOpen);
+  const setListOpen = useMapStore((s) => s.setListOpen);
   const [matchIds, setMatchIds] = useState<Set<string> | null>(null);
   const basemap = useBasemap();
   const { selectedZoneId, selectedLotId, selectZone, selectLot, clear, askDalila } = useMapStore();
@@ -97,6 +100,7 @@ export default function MapPanel() {
   const [wide, setWide] = useState(true);
   const [sheetHeight, setSheetHeight] = useState(0);
   const [boxHeight, setBoxHeight] = useState(0);
+  const [boxWidth, setBoxWidth] = useState(0);
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
@@ -104,6 +108,7 @@ export default function MapPanel() {
       if (el.clientWidth === 0) return;
       setWide(el.clientWidth >= SIDE_PANEL_MIN_WIDTH);
       setBoxHeight(el.clientHeight);
+      setBoxWidth(el.clientWidth);
       const sheet = el.querySelector<HTMLElement>(".dz-panel");
       setSheetHeight(sheet && el.clientWidth < SIDE_PANEL_MIN_WIDTH ? sheet.offsetHeight : 0);
     });
@@ -186,7 +191,8 @@ export default function MapPanel() {
   );
 
   // Panel on the reading side (left, or right in Arabic); Dalila's window on the other side.
-  const panelInset = wide && !collapsed ? PANEL_WIDTH : 0;
+  // Desktop: a floating card, shown only after a selection, a search, Favorites or while chatting.
+  const panelInset = wide && listOpen ? PANEL_WIDTH + 24 : 0;
   const insets: MapInsets = useMemo(
     () => ({
       top: HEADER_INSET,
@@ -252,8 +258,8 @@ export default function MapPanel() {
 
             <ZonePanel
               mode={wide ? "side" : "sheet"}
-              collapsed={collapsed}
-              onToggle={() => setCollapsed((c) => !c)}
+              collapsed={wide ? !listOpen : collapsed}
+              onToggle={() => (wide ? setListOpen(!listOpen) : setCollapsed((c) => !c))}
               zones={zones.data}
               zonesWithLots={zonesWithLots}
               selectedZone={selectedZone}
@@ -280,7 +286,9 @@ export default function MapPanel() {
                 zoneMode={!!selectedZone && !!stats?.shapes}
                 byStatus={lotsHaveStatus}
                 withLots={!!zonesWithLots}
+                left={insets.left}
                 right={insets.right}
+                compact={boxWidth - insets.left - insets.right < 900}
                 satellite={basemap === "satellite"}
               />
             )}
@@ -301,71 +309,83 @@ export default function MapPanel() {
   );
 }
 
-/** Compact key. Browse: what the markers mean. Zone: what the lot colors mean. */
+/** Map key. Top center: what the markers mean. Bottom center (zone view): what the lot colors mean. */
 function MapLegend({
   zoneMode,
   byStatus,
   withLots,
+  left,
   right,
+  compact,
   satellite,
 }: {
   zoneMode: boolean;
   byStatus: boolean;
   withLots: boolean;
+  left: number;
   right: number;
+  /** Little free width (panel + chat open): key on the left, essentials only, so Plan/Satellite fits. */
+  compact: boolean;
   satellite: boolean;
 }) {
   const { t } = useT();
+  const box = { left: left + 12, right: right + 12 };
   return (
-    <div
-      style={{ right: right + 12, top: TOP }}
-      className="dz-glass-light pointer-events-none absolute z-[1000] flex items-center gap-3.5 rounded-md px-3 py-2 text-[12px] text-ink-muted transition-[right] duration-300"
-    >
-      {zoneMode ? (
-        byStatus ? (
-          <>
-            {(["available", "auction", "unavailable"] as const).map((k) => (
-              <span key={k} className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: STATUS_STYLE[k].fill }} /> {STATUS_STYLE[k].label}
-              </span>
-            ))}
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-accent" /> {t("map.legend.selection")}
-            </span>
-          </>
-        ) : (
-          <>
-            <span>{t("map.legend.bySurface")}</span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-accent" /> {t("map.legend.selection")}
-            </span>
-          </>
-        )
-      ) : (
-        <>
-          <span className="inline-flex items-center gap-1.5">
-            <svg width="11" height="14" viewBox="0 0 28 36" aria-hidden className="text-brand-700">
+    <>
+      <div
+        style={{ ...box, top: TOP }}
+        className={cn("pointer-events-none absolute z-[1000] flex transition-[left,right] duration-300", compact ? "justify-start rtl:justify-end" : "justify-center")}
+      >
+        <div className="dz-float flex items-center gap-1 rounded-full px-2 py-1.5 text-[13px] font-medium text-ink">
+          <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1">
+            <svg width="12" height="15" viewBox="0 0 28 36" aria-hidden className="text-[#0f4c5c]">
               <path d="M14 1C7 1 1.5 6.4 1.5 13.2 1.5 22.6 14 35 14 35s12.5-12.4 12.5-21.8C26.5 6.4 21 1 14 1Z" fill="currentColor" />
               <circle cx="14" cy="13" r="5" fill="#fff" />
-            </svg>{" "}
+            </svg>
             {t("map.legend.zone")}
           </span>
-          {withLots && (
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-sky ring-2 ring-white" /> {t("map.legend.plan")}
-            </span>
-          )}
-          <span className="inline-flex items-center gap-1.5">
-            <span className="grid h-4 w-4 place-items-center rounded-full border-2 border-brand-700 bg-surface text-[8px] font-bold text-brand-800">n</span>
+          <span className="h-5 w-px bg-line" aria-hidden />
+          <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1">
+            <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-[#1f9a55] text-[9px] font-bold text-white ring-2 ring-[#1f9a55]/25">n</span>
             {t("map.legend.group")}
           </span>
-          {!satellite && (
-            <span className="hidden items-center gap-1.5 xl:inline-flex">
-              <span className="h-2.5 w-3.5 rounded-sm border border-brand-500/50 bg-[#e2ecdf]" /> {t("map.legend.tunisia")}
-            </span>
+          {withLots && !compact && (
+            <>
+              <span className="h-5 w-px bg-line" aria-hidden />
+              <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1">
+                <span className="h-2.5 w-2.5 rounded-full bg-sky ring-2 ring-white" /> {t("map.legend.plan")}
+              </span>
+            </>
           )}
-        </>
+          {!satellite && !compact && (
+            <>
+              <span className="hidden h-5 w-px bg-line xl:block" aria-hidden />
+              <span className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 xl:inline-flex">
+                <span className="h-3 w-4 rounded-sm border border-[#2f8f4e]/60 bg-[#9fd98a]" /> {t("map.legend.tunisia")}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {zoneMode && (
+        <div style={{ ...box, bottom: 16 }} className="pointer-events-none absolute z-[1000] flex justify-center transition-[left,right] duration-300">
+          <div className="dz-float flex items-center gap-4 rounded-full px-4 py-2 text-[13px] font-medium text-ink">
+            {byStatus ? (
+              (["available", "auction", "unavailable"] as const).map((k) => (
+                <span key={k} className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-full" style={{ background: STATUS_STYLE[k].fill }} /> {STATUS_STYLE[k].label}
+                </span>
+              ))
+            ) : (
+              <span>{t("map.legend.bySurface")}</span>
+            )}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-full bg-accent" /> {t("map.legend.selection")}
+            </span>
+          </div>
+        </div>
       )}
-    </div>
+    </>
   );
 }

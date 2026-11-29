@@ -13,6 +13,20 @@ interface AppState {
   panel: Panel;
   /** A question asked from outside the chat (Dalila's contextual card); the chat sends it once. */
   pendingQuestion: { id: number; text: string } | null;
+  /** Desktop: the zones panel shows only after a selection, a search, Favorites, or while chatting. */
+  listOpen: boolean;
+  /** Search text shared by the header search and the panel search. */
+  query: string;
+  /** Show only the zones the visitor starred. */
+  favoritesOnly: boolean;
+  /** Starred zone ids (kept in this browser). */
+  favorites: string[];
+  setListOpen: (open: boolean) => void;
+  setQuery: (q: string) => void;
+  setFavoritesOnly: (on: boolean) => void;
+  toggleFavorite: (id: ZoneId) => void;
+  /** Home: no selection, no panel, all zones. */
+  goHome: () => void;
   selectZone: (id: ZoneId | null) => void;
   selectLot: (id: number | string | null) => void;
   /** Select a zone and one of its lots in one step (used by chat "Localiser"). */
@@ -26,6 +40,25 @@ interface AppState {
 }
 
 let questionCounter = 0;
+const FAV_KEY = "dalila.favorites";
+
+function saveFavorites(ids: string[]) {
+  try {
+    localStorage.setItem(FAV_KEY, JSON.stringify(ids));
+  } catch {
+    /* storage unavailable: favorites last for this visit */
+  }
+}
+
+/** Read the starred zones once, in the browser. */
+export function restoreFavorites() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(FAV_KEY) ?? "[]");
+    if (Array.isArray(ids)) useMapStore.setState({ favorites: ids.map(String) });
+  } catch {
+    /* ignore */
+  }
+}
 
 export const useMapStore = create<AppState>((set) => ({
   selectedZoneId: null,
@@ -33,12 +66,27 @@ export const useMapStore = create<AppState>((set) => ({
   selectedBy: "map",
   panel: "map", // the map is the first screen; Dalila opens from her bubble
   pendingQuestion: null,
-  selectZone: (id) => set({ selectedZoneId: id, selectedLotId: null, selectedBy: "map" }),
-  selectLot: (id) => set({ selectedLotId: id, selectedBy: "map" }),
-  focusLot: (zoneId, lotId) => set({ selectedZoneId: zoneId, selectedLotId: lotId, selectedBy: "map" }),
+  listOpen: false,
+  query: "",
+  favoritesOnly: false,
+  favorites: [],
+  selectZone: (id) => set((s) => ({ selectedZoneId: id, selectedLotId: null, selectedBy: "map", listOpen: id != null || s.listOpen })),
+  selectLot: (id) => set((s) => ({ selectedLotId: id, selectedBy: "map", listOpen: id != null || s.listOpen })),
+  focusLot: (zoneId, lotId) => set({ selectedZoneId: zoneId, selectedLotId: lotId, selectedBy: "map", listOpen: true }),
   clear: () => set({ selectedZoneId: null, selectedLotId: null }),
-  setPanel: (panel) => set({ panel }),
-  askDalila: (text) => set({ panel: "chat", pendingQuestion: { id: ++questionCounter, text } }),
+  setPanel: (panel) => set((s) => ({ panel, listOpen: panel === "chat" || s.listOpen })),
+  askDalila: (text) => set({ panel: "chat", listOpen: true, pendingQuestion: { id: ++questionCounter, text } }),
+  setListOpen: (listOpen) => set({ listOpen }),
+  setQuery: (query) => set((s) => ({ query, listOpen: query.trim() !== "" || s.listOpen })),
+  setFavoritesOnly: (favoritesOnly) => set((s) => ({ favoritesOnly, listOpen: favoritesOnly || s.listOpen, selectedZoneId: favoritesOnly ? null : s.selectedZoneId, selectedLotId: favoritesOnly ? null : s.selectedLotId })),
+  toggleFavorite: (id) =>
+    set((s) => {
+      const k = String(id);
+      const favorites = s.favorites.includes(k) ? s.favorites.filter((f) => f !== k) : [...s.favorites, k];
+      saveFavorites(favorites);
+      return { favorites };
+    }),
+  goHome: () => set({ selectedZoneId: null, selectedLotId: null, listOpen: false, favoritesOnly: false, query: "" }),
   takeQuestion: (id) => set((s) => (s.pendingQuestion?.id === id ? { pendingQuestion: null } : {})),
 }));
 

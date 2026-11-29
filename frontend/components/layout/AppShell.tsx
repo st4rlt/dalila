@@ -7,6 +7,8 @@ import AuthDialog from "@/components/auth/AuthDialog";
 import OnboardingGuide from "@/components/guide/OnboardingGuide";
 import { useDocumentLang } from "./LanguageSwitch";
 import { useT } from "@/lib/i18n";
+import { useEffect } from "react";
+import { restoreFavorites } from "@/lib/store";
 
 /**
  * Main layout: a docked header, then the map with the discovery panel docked on its left
@@ -15,6 +17,7 @@ import { useT } from "@/lib/i18n";
  */
 export default function AppShell() {
   useDocumentLang();
+  useEffect(restoreFavorites, []);
   const { t } = useT();
   return (
     <div className="flex h-dvh flex-col overflow-hidden">

@@ -138,6 +138,10 @@ body {
   outline: 2px solid var(--color-brand-600);
   outline-offset: 2px;
 }
+/* Fields inside a pill: the pill shows the focus ring instead (no square outline) */
+.dz-pill-input:focus-visible {
+  outline: none;
+}
 
 /* Small uppercase label used for section titles ("eyebrow") */
 .dz-eyebrow {
@@ -181,6 +185,69 @@ body {
   );
 }
 
+/* ---------------------------------------------------------------------------------------- */
+/* Header: AFI colors flowing (AFI mockup)                                                   */
+/* ---------------------------------------------------------------------------------------- */
+
+/* The AFI logo colors, slowly sliding back and forth (loops; colors always AFI's own) */
+.dz-afi-flow {
+  background: linear-gradient(90deg, #e94e1b, #ffb000, #ffed00, #008d36, #04b4e3, #17598b, #04b4e3, #008d36, #e94e1b);
+  background-size: 300% 100%;
+  animation: dz-afi-flow 14s ease-in-out infinite alternate;
+}
+@keyframes dz-afi-flow {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+.dz-hdr-ribbon {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.dz-hdr-ribbon-soft {
+  opacity: 0.55;
+  animation-duration: 19s;
+  animation-direction: alternate-reverse;
+}
+/* Soft warm light behind the logo, breathing */
+.dz-hdr-glow {
+  position: absolute;
+  inset-inline-start: -80px;
+  top: -90px;
+  width: 360px;
+  height: 220px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(233 78 27 / 0.20), rgb(255 237 0 / 0.10) 55%, transparent);
+  animation: dz-glow 9s ease-in-out infinite alternate;
+}
+@keyframes dz-glow {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(40px, 10px) scale(1.15); }
+}
+
+/* Dalila's bubble: her face inside a slowly turning ring in the AFI colors */
+.dz-bubble-ring {
+  isolation: isolate;
+  box-shadow: 0 10px 26px rgb(15 50 60 / 0.28);
+}
+.dz-bubble-ring::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 9999px;
+  background: conic-gradient(#e94e1b, #ffb000, #008d36, #04b4e3, #17598b, #e94e1b);
+  animation: dz-ring-turn 8s linear infinite;
+}
+@keyframes dz-ring-turn {
+  to { transform: rotate(360deg); }
+}
+
 .dz-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--color-line) transparent;
@@ -204,12 +271,12 @@ body {
 .leaflet-container {
   font-family: var(--font-sans);
 }
-/* Base map in warm greys (SVG filter #dalila-duotone in LeafletMap.tsx): the data stands out */
+/* Base map in its own vivid colors (Esri relief + street map), slightly boosted like the mockup */
 .dalila-map:not([data-basemap="satellite"]) .leaflet-tile-pane {
-  filter: url(#dalila-duotone);
+  filter: saturate(1.25) contrast(1.03);
 }
 .dalila-map.leaflet-container {
-  background: #efece4;
+  background: #a9d3ec;
 }
 .dalila-map[data-basemap="satellite"].leaflet-container {
   background: #1c221f;
@@ -244,7 +311,7 @@ body {
   position: relative;
   width: 28px;
   height: 36px;
-  color: var(--color-brand-700);
+  color: #0f4c5c;
   filter: drop-shadow(0 1px 2px rgb(29 38 34 / 0.4));
   transform-origin: 50% 100%;
   transition: transform 140ms ease, color 140ms ease;
@@ -257,7 +324,7 @@ body {
 }
 .dz-pin.dz-hover {
   transform: scale(1.15);
-  color: var(--color-brand-900);
+  color: #0a3642;
 }
 /* Selected zone: copper (the user's pick), with a calm ring on the ground */
 .dz-pin.dz-selected {
@@ -389,25 +456,31 @@ body {
   border: 2px solid #fffdf8;
 }
 
-/* Group of nearby zones: ivory disc, forest ring and count (quieter than single zones) */
+/* Group of nearby zones: green disc, white count, soft halo (AFI mockup) */
 .dz-cluster {
   display: grid;
   place-items: center;
   border-radius: 9999px;
-  background: var(--color-surface);
-  color: var(--color-brand-800);
-  font-size: 12px;
+  background: radial-gradient(circle at 35% 30%, #4cc07a, #1f9a55 70%);
+  color: #fff;
+  font-size: 14px;
   font-weight: 700;
-  border: 2px solid var(--color-brand-700);
-  box-shadow: 0 0 0 4px rgb(31 77 63 / 0.14), 0 1px 4px rgb(29 38 34 / 0.25);
-  transition: transform 140ms ease, background-color 140ms ease;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 6px rgb(46 170 95 / 0.28), 0 3px 10px rgb(16 70 40 / 0.35);
+  transition: transform 140ms ease, box-shadow 140ms ease;
   cursor: pointer;
 }
 .dz-cluster:hover,
 .dz-cluster-hot {
   transform: scale(1.1);
-  background: var(--color-brand-700);
-  color: #fff;
+  box-shadow: 0 0 0 9px rgb(46 170 95 / 0.32), 0 4px 14px rgb(16 70 40 / 0.4);
+}
+
+/* Floating white card over the map (controls, legends), as in the AFI mockup */
+.dz-float {
+  background: rgb(255 255 255 / 0.96);
+  border: 1px solid rgb(15 76 92 / 0.08);
+  box-shadow: 0 8px 24px rgb(15 50 60 / 0.14), 0 1px 3px rgb(15 50 60 / 0.08);
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -506,6 +579,9 @@ body {
   .dz-bubble.dz-bubble-notice,
   .dz-bubble.dz-speaking::after,
   .dz-rec-dot,
+  .dz-afi-flow,
+  .dz-bubble-ring::before,
+  .dz-hdr-glow,
   .dz-reaction,
   .dz-greeting,
   .dz-chat-window,

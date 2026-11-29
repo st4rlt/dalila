@@ -14,6 +14,7 @@ import type { Lot, ZoneDetail, ZoneId, ZoneSummary } from "@/lib/types";
 import Spinner from "@/components/ui/Spinner";
 import { Icon, type IconName, amenityIcon, amenityName } from "@/components/ui/Icons";
 import { type TKey, useT, zoneLabel } from "@/lib/i18n";
+import { useMapStore } from "@/lib/store";
 import { type SurfaceStats, STATUS_STYLE, fmt, fmtDec, formatArea, naturalCompare, normalize, statusStyle } from "./mapUtils";
 
 type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
@@ -50,17 +51,8 @@ export default function ZonePanel(props: ZonePanelProps) {
   const { mode, collapsed, onToggle, selectedZone } = props;
   const { t, lang } = useT();
 
-  if (mode === "side" && collapsed) {
-    return (
-      <button
-        type="button"
-        onClick={onToggle}
-        className="dz-panel-in absolute start-3 top-3 z-[1000] inline-flex items-center gap-2 rounded-md border border-line bg-surface py-2 ps-2.5 pe-3.5 text-sm font-semibold text-ink shadow-[var(--shadow-pop)] hover:bg-canvas"
-      >
-        <Chevron dir="right" /> {selectedZone ? zoneLabel(selectedZone, lang) : t("panel.zones")}
-      </button>
-    );
-  }
+  // Desktop: hidden until a zone/lot is selected, a search or Favorites, or the chat opens.
+  if (mode === "side" && collapsed) return null;
 
   return (
     <aside
@@ -68,7 +60,7 @@ export default function ZonePanel(props: ZonePanelProps) {
       className={cn(
         "dz-panel absolute z-[1000] flex flex-col overflow-hidden bg-surface text-ink",
         mode === "side"
-          ? "inset-y-0 start-0 border-e border-line"
+          ? "dz-panel-in dz-float bottom-3 start-3 top-3 rounded-[22px]"
           : cn("inset-x-0 bottom-0 rounded-t-xl border-t border-line shadow-[0_-8px_30px_rgb(40_33_20/0.14)]", collapsed ? "max-h-[124px]" : "h-[56%]"),
       )}
       style={mode === "side" ? { width: PANEL_WIDTH } : undefined}
@@ -93,7 +85,12 @@ export default function ZonePanel(props: ZonePanelProps) {
 /* ----------------------------------------------------------------------------------------- */
 
 function BrowseView({ mode, collapsed, onToggle, zones, zonesWithLots, hoveredZoneId, onSelectZone, onHoverZone, onFilterChange }: ZonePanelProps) {
-  const [query, setQuery] = useState("");
+  const query = useMapStore((s) => s.query);
+  const setQuery = useMapStore((s) => s.setQuery);
+  const favoritesOnly = useMapStore((s) => s.favoritesOnly);
+  const setFavoritesOnly = useMapStore((s) => s.setFavoritesOnly);
+  const favorites = useMapStore((s) => s.favorites);
+  const toggleFavorite = useMapStore((s) => s.toggleFavorite);
   const [gouv, setGouv] = useState("");
   const [priced, setPriced] = useState(false);
   const [withPlan, setWithPlan] = useState(false);
@@ -115,13 +112,14 @@ function BrowseView({ mode, collapsed, onToggle, zones, zonesWithLots, hoveredZo
         if (gouv && z.governorate !== gouv) return false;
         if (priced && z.price_m2 == null) return false;
         if (withPlan && !zonesWithLots?.has(String(z.id))) return false;
+        if (favoritesOnly && !favorites.includes(String(z.id))) return false;
         return words.every((w) => key.includes(w));
       })
       .map(({ z }) => z)
       .sort((a, b) => naturalCompare(zoneLabel(a, lang), zoneLabel(b, lang)));
-  }, [index, query, gouv, priced, withPlan, zonesWithLots, lang]);
+  }, [index, query, gouv, priced, withPlan, favoritesOnly, favorites, zonesWithLots, lang]);
 
-  const active = query.trim() !== "" || gouv !== "" || priced || withPlan;
+  const active = query.trim() !== "" || gouv !== "" || priced || withPlan || favoritesOnly;
   useEffect(() => {
     onFilterChange(active ? new Set(list.map((z) => String(z.id))) : null);
   }, [active, list, onFilterChange]);
@@ -133,22 +131,28 @@ function BrowseView({ mode, collapsed, onToggle, zones, zonesWithLots, hoveredZo
     setGouv("");
     setPriced(false);
     setWithPlan(false);
+    setFavoritesOnly(false);
   };
 
   return (
     <>
       <header className={cn("shrink-0 px-5", mode === "side" ? "pt-5" : "pt-0")}>
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-[19px] font-semibold leading-tight text-ink">{t("panel.zones")}</h2>
-            <p className="mt-1 text-[13px] text-ink-muted">
-              {t("panel.zonesCount", { n: fmt.format(zones.length) })}
-              {zonesWithLots ? t("panel.withPlan", { n: fmt.format(zonesWithLots.size) }) : ""}
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#e6f1f6] text-[#17598b]" aria-hidden>
+              <Icon name="building" size={24} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-[20px] font-bold leading-tight text-ink">{t("panel.zones")}</h2>
+              <p className="mt-0.5 text-[13px] text-ink-muted">
+                {t("panel.zonesCount", { n: fmt.format(zones.length) })}
+                {zonesWithLots ? t("panel.withPlan", { n: fmt.format(zonesWithLots.size) }) : ""}
+              </p>
+            </div>
           </div>
           {mode === "side" && <CollapseButton onClick={onToggle} />}
         </div>
-        <div className="mt-4" data-tour="search">
+        <div className="mt-4">
           <SearchField value={query} onChange={setQuery} placeholder={lang === "ar" ? t("panel.search") : `${t("panel.search")} · ابحث`} onFocus={collapsed ? onToggle : undefined} />
         </div>
       </header>
@@ -182,6 +186,9 @@ function BrowseView({ mode, collapsed, onToggle, zones, zonesWithLots, hoveredZo
                 </span>
               </label>
             )}
+            <Toggle active={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)} icon="star">
+              {t("panel.favoritesOnly")}
+            </Toggle>
             <Toggle active={priced} onClick={() => setPriced((v) => !v)} icon="tag">
               {t("panel.pricePublished")}
             </Toggle>
@@ -197,53 +204,66 @@ function BrowseView({ mode, collapsed, onToggle, zones, zonesWithLots, hoveredZo
             )}
           </div>
 
-          <ul className={cn("dz-scroll mt-3 min-h-0 flex-1 overflow-y-auto border-t border-line", mode === "sheet" && "pb-24")} onMouseLeave={() => onHoverZone(null)}>
+          <ul className={cn("dz-scroll mt-3 min-h-0 flex-1 space-y-1 overflow-y-auto px-3", mode === "sheet" && "pb-24")} onMouseLeave={() => onHoverZone(null)}>
             {list.map((z) => {
               const id = String(z.id);
+              const fav = favorites.includes(id);
               return (
-                <li key={id} className="border-b border-line/70">
+                <li key={id} className="relative">
                   <button
                     type="button"
                     onClick={() => onSelectZone(z.id)}
                     onMouseEnter={() => onHoverZone(z.id)}
                     onFocus={() => onHoverZone(z.id)}
                     className={cn(
-                      "group grid w-full grid-cols-[1fr_auto] items-center gap-x-3 px-5 py-3 text-start transition-colors",
-                      String(hoveredZoneId) === id ? "bg-subtle" : "hover:bg-canvas",
+                      "group grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 rounded-2xl p-2 pe-3 text-start transition-colors",
+                      String(hoveredZoneId) === id ? "bg-[#eef6f8]" : "hover:bg-[#f5f9fa]",
                     )}
                   >
+                    <ZoneThumb seed={z.governorate || z.name_fr} />
                     <span className="min-w-0">
-                      <span className="flex items-baseline justify-between gap-3">
-                        <span className="truncate text-[14px] font-semibold text-ink" dir="auto">{zoneLabel(z, lang)}</span>
-                        {z.name_fr && z.name_ar && (
-                          <span dir={lang === "ar" ? "ltr" : "rtl"} lang={lang === "ar" ? "fr" : "ar"} className="shrink-0 truncate text-[13px] text-ink-muted">
-                            {lang === "ar" ? z.name_fr : z.name_ar}
-                          </span>
-                        )}
-                      </span>
-                      <span className="mt-0.5 flex items-center gap-2 text-[12px] text-ink-muted">
+                      <span className="block truncate text-[14px] font-bold uppercase tracking-[0.01em] text-ink" dir="auto">{zoneLabel(z, lang)}</span>
+                      {z.name_fr && z.name_ar && (
+                        <span dir={lang === "ar" ? "ltr" : "rtl"} lang={lang === "ar" ? "fr" : "ar"} className="block truncate text-[12px] text-ink-muted">
+                          {lang === "ar" ? z.name_fr : z.name_ar}
+                        </span>
+                      )}
+                      <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-ink-muted">
+                        <Icon name="pin" size={13} />
                         {z.governorate && <span>{z.governorate}</span>}
-                        {z.governorate && <span aria-hidden>·</span>}
-                        <span className={z.price_m2 != null ? "font-medium text-ink" : ""}>
+                        {z.governorate && <span aria-hidden>•</span>}
+                        <span className={z.price_m2 != null ? "font-semibold text-ink" : ""}>
                           {z.price_m2 != null ? `${fmt.format(z.price_m2)} ${t("zone.priceUnit")}` : t("map.priceUnknown")}
                         </span>
-                        {zonesWithLots?.has(id) && (
-                          <span className="inline-flex items-center gap-1" title={t("panel.lotPlan")}>
-                            <span className="h-1.5 w-1.5 rounded-full bg-sky" aria-hidden /> {t("panel.plan")}
-                          </span>
-                        )}
                       </span>
                     </span>
-                    <span className="text-ink-faint opacity-0 transition-opacity group-hover:opacity-100">
-                      <Chevron dir="right" small />
+                    <span className="flex flex-col items-end gap-2 self-stretch justify-between py-0.5">
+                      <span className="h-6 w-6" aria-hidden />
+                      {zonesWithLots?.has(id) && (
+                        <span className="rounded-full bg-[#e3f4e8] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#1f8a4c]">{t("panel.plan")}</span>
+                      )}
                     </span>
+                  </button>
+                  {/* Star outside the row button (no button inside a button) */}
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(z.id)}
+                    aria-pressed={fav}
+                    aria-label={fav ? t("panel.removeFav") : t("panel.addFav")}
+                    title={fav ? t("panel.removeFav") : t("panel.addFav")}
+                    className={cn(
+                      "absolute end-3 top-2.5 grid h-7 w-7 place-items-center rounded-full transition-colors hover:bg-white",
+                      fav ? "text-[#f0a500]" : "text-ink-faint hover:text-[#f0a500]",
+                    )}
+                  >
+                    <Icon name="star" size={18} fill={fav ? "currentColor" : "none"} />
                   </button>
                 </li>
               );
             })}
             {list.length === 0 && (
               <li className="px-5 py-10 text-center text-sm text-ink-muted">
-                {t("panel.noMatch")}
+                {favoritesOnly && favorites.length === 0 ? t("panel.noFavorites") : t("panel.noMatch")}
                 <br />
                 <button type="button" className="mt-2 font-medium text-brand-700 underline-offset-2 hover:underline" onClick={clearAll}>
                   {t("panel.clearFilters")}
@@ -733,8 +753,8 @@ function SearchField({
   return (
     <label
       className={cn(
-        "flex items-center gap-2 rounded-md border border-line bg-canvas px-2.5 focus-within:border-brand-600 focus-within:bg-surface",
-        small ? "h-7" : "h-10",
+        "flex items-center gap-2 border border-transparent bg-[#f1f5f7] focus-within:border-[#0f4c5c]/40 focus-within:bg-surface",
+        small ? "h-7 rounded-md px-2.5" : "h-11 rounded-full px-4",
       )}
     >
       <svg width={small ? 12 : 15} height={small ? 12 : 15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-ink-muted" aria-hidden>
@@ -767,8 +787,8 @@ function Toggle({ active, onClick, children, icon }: { active: boolean; onClick:
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors",
-        active ? "border-brand-700 bg-brand-700 text-white" : "border-line bg-surface text-ink hover:border-ink-faint",
+        "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors",
+        active ? "border-[#0f4c5c] bg-[#0f4c5c] text-white" : "border-[#dfe7ea] bg-surface text-ink hover:border-[#0f4c5c]/40",
       )}
     >
       {active ? <Icon name="check" size={15} /> : icon && <Icon name={icon} size={15} />}
@@ -822,12 +842,36 @@ function CollapseButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      aria-label={t("panel.collapse")}
-      title={t("panel.collapse")}
-      className="-me-2 grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink"
+      aria-label={t("panel.close")}
+      title={t("panel.close")}
+      className="-me-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink hover:bg-subtle"
     >
-      <Chevron dir="left" />
+      <Icon name="x" size={20} />
     </button>
+  );
+}
+
+// A small picture for each zone (we have no photos): AFI-colored landscape with factories.
+const THUMB_COLORS = [
+  ["#17598b", "#04b4e3"],
+  ["#008d36", "#8fd18b"],
+  ["#e94e1b", "#f7b267"],
+  ["#0f4c5c", "#4fb3c8"],
+  ["#5b6bbf", "#9fb3ff"],
+];
+function ZoneThumb({ seed }: { seed: string }) {
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const [a, b] = THUMB_COLORS[h % THUMB_COLORS.length];
+  return (
+    <span className="relative h-[60px] w-[84px] shrink-0 overflow-hidden rounded-xl" style={{ background: `linear-gradient(160deg, ${b}, ${a})` }} aria-hidden>
+      <svg viewBox="0 0 84 60" className="absolute inset-0 h-full w-full">
+        <circle cx="66" cy="14" r="7" fill="#fff" opacity="0.55" />
+        <path d="M0 44 18 34l14 6 16-10 14 8 22-10v32H0Z" fill="#fff" opacity="0.22" />
+        <path d="M10 60V42h8v-5l7 4v-4l7 4v-4l7 4v19Zm34 0V38h12v22Zm16 0V46h14v14Z" fill="#fff" opacity="0.9" />
+        <path d="M48 38v-8h4v8" fill="#fff" opacity="0.9" />
+      </svg>
+    </span>
   );
 }
 
