@@ -38,7 +38,7 @@ export default function BackendStatus({ className }: { className?: string }) {
       <span
         title={t("status.demoTitle")}
         className={cn(
-          "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full bg-white px-3.5 text-[12.5px] font-semibold text-accent shadow-[0_2px_10px_rgb(15_50_60/0.10)]",
+          "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-semibold text-accent",
           className,
         )}
       >
@@ -55,8 +55,8 @@ export default function BackendStatus({ className }: { className?: string }) {
       onClick={check}
       title={t("status.recheck", { url: API_URL })}
       className={cn(
-        "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[12.5px] font-semibold shadow-[0_2px_10px_rgb(15_50_60/0.10)]",
-        state === "down" ? "bg-warning-soft text-warning" : "bg-white text-ink hover:bg-white/90",
+        "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-semibold",
+        state === "down" ? "text-warning hover:bg-white/60" : "text-ink hover:bg-white/60",
         className,
       )}
     >

@@ -28,21 +28,23 @@ export default function AppHeader() {
   const { t } = useT();
 
   return (
-    <header className="dz-hdr relative z-[1100] shrink-0 overflow-hidden">
-      {/* AFI colors, animated */}
-      <span className="dz-hdr-facets" aria-hidden />
-      <span className="dz-hdr-ribbon dz-hdr-ribbon-soft dz-afi-flow rtl:-scale-x-100" style={SWEEP} aria-hidden />
-      <span className="dz-hdr-ribbon dz-afi-flow rtl:-scale-x-100" style={WAVE} aria-hidden />
+    <header className="dz-hdr relative z-[1100] shrink-0">
+      {/* AFI colors, animated. Clipped here, not on the header, so the menus can open below it. */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+        <span className="dz-hdr-facets" />
+        <span className="dz-hdr-ribbon dz-hdr-ribbon-soft dz-afi-flow rtl:-scale-x-100" style={SWEEP} />
+        <span className="dz-hdr-ribbon dz-afi-flow rtl:-scale-x-100" style={WAVE} />
+      </div>
 
       {/* Row 1: logo + status + account */}
-      <div className="relative z-10 flex h-[72px] items-center gap-2 px-4 sm:h-[84px] sm:gap-3 sm:px-7">
+      <div className="relative z-20 flex h-[60px] items-center gap-2 px-4 sm:h-[68px] sm:gap-3 sm:px-7">
         <Image
           src="/afi-logo-transparent.png"
           alt={t("app.logoAlt")}
           width={74}
           height={72}
           preload
-          className="h-[58px] sm:h-[68px]"
+          className="h-[48px] sm:h-[56px]"
           style={{ width: "auto" }}
         />
         <div className="flex-1" />
@@ -54,7 +56,7 @@ export default function AppHeader() {
       </div>
 
       {/* Row 2: search + sections */}
-      <div className="relative z-10 flex h-[60px] items-center gap-3 px-4 pb-1 sm:gap-12 sm:px-6">
+      <div className="relative z-10 flex h-[52px] items-center gap-3 px-4 pb-1 sm:gap-12 sm:px-6">
         <HeaderSearch />
         <Sections />
       </div>
@@ -140,7 +142,7 @@ function HeaderSearch() {
   return (
     <label
       data-tour="search"
-      className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-white px-4 shadow-[0_3px_12px_rgb(15_50_60/0.10)] focus-within:ring-2 focus-within:ring-[#0f4c5c]/30 sm:max-w-[262px]"
+      className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-white px-4 shadow-[0_3px_12px_rgb(15_50_60/0.10)] focus-within:ring-2 focus-within:ring-[#0f4c5c]/30 sm:max-w-[262px]"
     >
       <Icon name="search" size={19} className="shrink-0 text-ink" />
       <input
@@ -222,16 +224,16 @@ function Sections() {
           onClick={tab.onClick}
           aria-pressed={tab.active}
           title={tab.label}
-          className="grid h-[54px] min-w-[62px] place-items-center rounded-md bg-white/85 px-1.5 text-ink transition-colors hover:bg-white sm:min-w-[68px]"
+          className="grid h-[46px] min-w-[58px] place-items-center rounded-md px-1.5 text-ink transition-colors hover:bg-white/60 sm:min-w-[64px]"
         >
           {tab.active ? (
-            <span className="flex h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-md bg-[#0f4c5c] px-1.5 text-white shadow-[0_4px_10px_rgb(15_76_92/0.3)]">
+            <span className="flex h-[42px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-md bg-[#0f4c5c] px-1.5 text-white shadow-[0_4px_10px_rgb(15_76_92/0.3)]">
               <Icon name={tab.icon} size={18} />
               <span className="text-[9.5px] font-medium leading-none max-sm:hidden">{tab.label}</span>
             </span>
           ) : (
             <span className="flex flex-col items-center gap-1">
-              <Icon name={tab.icon} size={22} strokeWidth={1.7} />
+              <Icon name={tab.icon} size={20} strokeWidth={1.8} />
               <span className="text-[12px] font-medium leading-none max-sm:hidden">{tab.label}</span>
             </span>
           )}
