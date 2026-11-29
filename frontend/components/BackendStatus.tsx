@@ -38,7 +38,7 @@ export default function BackendStatus({ className }: { className?: string }) {
       <span
         title={t("status.demoTitle")}
         className={cn(
-          "inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-md border border-accent/50 bg-accent-soft px-2.5 text-[12px] font-medium text-accent",
+          "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full bg-white px-3.5 text-[12.5px] font-semibold text-accent shadow-[0_2px_10px_rgb(15_50_60/0.10)]",
           className,
         )}
       >
@@ -55,14 +55,14 @@ export default function BackendStatus({ className }: { className?: string }) {
       onClick={check}
       title={t("status.recheck", { url: API_URL })}
       className={cn(
-        "inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-md border px-2.5 text-[12px] font-medium",
-        state === "down" ? "border-warning/40 bg-warning-soft text-warning" : "border-line bg-surface text-ink-muted hover:bg-canvas",
+        "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[12.5px] font-semibold shadow-[0_2px_10px_rgb(15_50_60/0.10)]",
+        state === "down" ? "bg-warning-soft text-warning" : "bg-white text-ink hover:bg-white/90",
         className,
       )}
     >
       <span
         className={cn(
-          "h-2 w-2 shrink-0 rounded-full",
+          "h-2.5 w-2.5 shrink-0 rounded-full",
           state === "checking" ? "animate-pulse bg-ink-faint" : state === "up" ? "bg-success" : "bg-warning",
         )}
         aria-hidden

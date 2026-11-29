@@ -209,25 +209,22 @@ body {
   mask-repeat: no-repeat;
 }
 .dz-hdr-ribbon-soft {
-  opacity: 0.55;
+  opacity: 0.4;
   animation-duration: 19s;
   animation-direction: alternate-reverse;
 }
-/* Soft warm light behind the logo, breathing */
-.dz-hdr-glow {
-  position: absolute;
-  inset-inline-start: -80px;
-  top: -90px;
-  width: 360px;
-  height: 220px;
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(closest-side, rgb(233 78 27 / 0.20), rgb(255 237 0 / 0.10) 55%, transparent);
-  animation: dz-glow 9s ease-in-out infinite alternate;
+/* Header background (mockup): white at the top, pale AFI blue under the wave, faint light facets */
+.dz-hdr {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbfd 52%, #e5eff8 64%, #dceaf6 100%);
 }
-@keyframes dz-glow {
-  from { transform: translate(0, 0) scale(1); }
-  to { transform: translate(40px, 10px) scale(1.15); }
+.dz-hdr-facets {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(118deg, transparent 0 34%, rgb(255 255 255 / 0.75) 34% 41%, transparent 41%),
+    linear-gradient(62deg, transparent 0 52%, rgb(214 230 243 / 0.55) 52% 58%, transparent 58%),
+    linear-gradient(140deg, transparent 0 63%, rgb(255 255 255 / 0.6) 63% 70%, transparent 70%);
 }
 
 /* Dalila's bubble: her face inside a slowly turning ring in the AFI colors */
@@ -581,7 +578,6 @@ body {
   .dz-rec-dot,
   .dz-afi-flow,
   .dz-bubble-ring::before,
-  .dz-hdr-glow,
   .dz-reaction,
   .dz-greeting,
   .dz-chat-window,

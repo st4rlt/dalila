@@ -51,15 +51,15 @@ export default function LanguageSwitch() {
         aria-label={`${t("header.language")} : ${current.name}`}
         title={t("header.language")}
         className={cn(
-          "inline-flex h-9 items-center gap-2 rounded-md border bg-surface px-2.5 text-[13px] font-semibold text-ink transition-colors hover:bg-canvas",
-          open ? "border-brand-600" : "border-line",
+          "inline-flex h-9 items-center gap-2 rounded-full px-2.5 text-[13px] font-semibold text-ink transition-colors hover:bg-white/70",
+          open && "bg-white/70",
         )}
       >
         <Flag lang={current.code} />
         <span className="hidden sm:inline" dir="ltr">
           {current.code.toUpperCase()}
         </span>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={cn("text-ink-muted transition-transform", open && "rotate-180")}>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={cn("text-ink transition-transform", open && "rotate-180")}>
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>

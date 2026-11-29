@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import BackendStatus from "@/components/BackendStatus";
 import UserMenu from "@/components/auth/UserMenu";
 import LanguageSwitch from "./LanguageSwitch";
@@ -12,63 +12,109 @@ import { useMapStore } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 
-// Ribbon shapes (masks): thin along the bottom on the left, rising into the top-right corner.
+// Ribbon shapes (masks, viewBox 1440x144 stretched to the header): a wave between the two rows,
+// thick under the logo, thin in the middle, rising into the top-right corner; a soft sweep above it.
 // Inline styles, not CSS: the dev bundler tries to resolve data: URLs inside CSS url().
-const RIBBON = { WebkitMaskImage: 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201440%20116%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M0%20110%20C380%20104%20820%20112%201120%2084%20C1260%2070%201360%2034%201440%200%20L1440%2040%20C1370%2070%201280%2092%201150%20102%20C840%20118%20400%20116%200%20116%20Z%22/%3E%3C/svg%3E")', maskImage: 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201440%20116%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M0%20110%20C380%20104%20820%20112%201120%2084%20C1260%2070%201360%2034%201440%200%20L1440%2040%20C1370%2070%201280%2092%201150%20102%20C840%20118%20400%20116%200%20116%20Z%22/%3E%3C/svg%3E")' };
-const RIBBON_SOFT = { WebkitMaskImage: 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201440%20116%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M760%200%20C960%2018%201150%2040%201290%2030%20C1360%2025%201410%2012%201440%200%20L1440%2064%20C1360%2074%201250%2070%201120%2052%20C980%2032%20860%2014%20760%200%20Z%22/%3E%3C/svg%3E")', maskImage: 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201440%20116%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M760%200%20C960%2018%201150%2040%201290%2030%20C1360%2025%201410%2012%201440%200%20L1440%2064%20C1360%2074%201250%2070%201120%2052%20C980%2032%20860%2014%20760%200%20Z%22/%3E%3C/svg%3E")' };
+const WAVE = { WebkitMaskImage: 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201440%20144%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M0%2072%20C150%2074%20260%2083%20420%2087%20C760%2092%201090%2090%201250%2075%20C1335%2066%201400%2040%201440%2012%20L1440%2030%20C1400%2056%201338%2081%201255%2089%20C1090%2097%20760%2096%20420%2092%20C260%2089%20140%2085%200%2085%20Z%22%2F%3E%3C%2Fsvg%3E")', maskImage: 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201440%20144%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M0%2072%20C150%2074%20260%2083%20420%2087%20C760%2092%201090%2090%201250%2075%20C1335%2066%201400%2040%201440%2012%20L1440%2030%20C1400%2056%201338%2081%201255%2089%20C1090%2097%20760%2096%20420%2092%20C260%2089%20140%2085%200%2085%20Z%22%2F%3E%3C%2Fsvg%3E")' };
+const SWEEP = { WebkitMaskImage: 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201440%20144%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M980%200%20C1110%2022%201240%2032%201330%2024%20C1385%2019%201420%209%201440%200%20Z%22%2F%3E%3C%2Fsvg%3E")', maskImage: 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201440%20144%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M980%200%20C1110%2022%201240%2032%201330%2024%20C1385%2019%201420%209%201440%200%20Z%22%2F%3E%3C%2Fsvg%3E")' };
 
 /**
- * Header (AFI mockup): logo and account on top, then search (Ctrl+K) and Accueil / Favoris /
- * Historique. A ribbon in the AFI logo colors flows slowly along the header (loops, never stops
- * the eye on one color; still for users who ask for reduced motion).
+ * Header (AFI mockup): logo on the left; live status, language, notifications and account on the
+ * right; then search (Ctrl+K) and the Accueil / Favoris / Historique tiles. A wave in the AFI logo
+ * colors runs between the two rows and loops slowly (still for users who ask for reduced motion).
  */
 export default function AppHeader() {
   const startGuide = useGuide((s) => s.start);
   const { t } = useT();
 
   return (
-    <header className="relative z-[1100] shrink-0 overflow-hidden bg-white">
+    <header className="dz-hdr relative z-[1100] shrink-0 overflow-hidden">
       {/* AFI colors, animated */}
-      <span className="dz-hdr-glow" aria-hidden />
-      <span className="dz-hdr-ribbon dz-afi-flow rtl:-scale-x-100" style={RIBBON} aria-hidden />
-      <span className="dz-hdr-ribbon dz-hdr-ribbon-soft dz-afi-flow rtl:-scale-x-100" style={RIBBON_SOFT} aria-hidden />
+      <span className="dz-hdr-facets" aria-hidden />
+      <span className="dz-hdr-ribbon dz-hdr-ribbon-soft dz-afi-flow rtl:-scale-x-100" style={SWEEP} aria-hidden />
+      <span className="dz-hdr-ribbon dz-afi-flow rtl:-scale-x-100" style={WAVE} aria-hidden />
 
-      {/* Row 1: brand + status + account */}
-      <div className="relative z-10 flex h-[62px] items-center gap-3 px-4 sm:gap-4 sm:px-6">
+      {/* Row 1: logo + status + account */}
+      <div className="relative z-10 flex h-[72px] items-center gap-2 px-4 sm:h-[84px] sm:gap-3 sm:px-7">
         <Image
           src="/afi-logo-transparent.png"
           alt={t("app.logoAlt")}
-          width={58}
-          height={56}
+          width={74}
+          height={72}
           preload
-          className="h-12"
+          className="h-[58px] sm:h-[68px]"
           style={{ width: "auto" }}
         />
-        <div className="hidden min-w-0 leading-tight sm:block">
-          <p className="text-[15px] font-bold text-[#17598b]">Dalila</p>
-          <p className="truncate text-[12px] text-ink-muted">{t("app.subtitle")}</p>
-        </div>
         <div className="flex-1" />
         <BackendStatus />
         <LanguageSwitch />
-        <button
-          type="button"
-          onClick={startGuide}
-          title={t("header.guide")}
-          aria-label={t("header.guide")}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/80 text-[#0f4c5c] shadow-sm ring-1 ring-black/5 hover:bg-white"
-        >
-          <Icon name="compass" size={19} />
-        </button>
+        <HeaderIconButton icon="compass" label={t("header.guide")} onClick={startGuide} className="max-sm:hidden" />
+        <Notifications />
         <UserMenu />
       </div>
 
       {/* Row 2: search + sections */}
-      <div className="relative z-10 flex h-[54px] items-center gap-3 px-4 pb-1.5 sm:gap-5 sm:px-6">
+      <div className="relative z-10 flex h-[60px] items-center gap-3 px-4 pb-1 sm:gap-12 sm:px-6">
         <HeaderSearch />
         <Sections />
       </div>
     </header>
+  );
+}
+
+function HeaderIconButton({
+  icon,
+  label,
+  onClick,
+  className,
+  expanded,
+}: {
+  icon: IconName;
+  label: string;
+  onClick: () => void;
+  className?: string;
+  expanded?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      aria-expanded={expanded}
+      className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#0f2e3a] hover:bg-white/70", className)}
+    >
+      <Icon name={icon} size={21} />
+    </button>
+  );
+}
+
+/** Bell: there is no notification feed yet, so it says so (no fake count). */
+function Notifications() {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <HeaderIconButton icon="bell" label={t("header.notifications")} onClick={() => setOpen((o) => !o)} expanded={open} />
+      {open && (
+        <div className="dz-panel-in absolute end-0 top-12 z-[1200] w-64 rounded-xl border border-line bg-surface p-4 shadow-[var(--shadow-pop)]">
+          <p className="text-[13.5px] font-semibold text-ink">{t("header.notifications")}</p>
+          <p className="mt-1 text-[13px] text-ink-muted">{t("header.noNotifications")}</p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -94,9 +140,9 @@ function HeaderSearch() {
   return (
     <label
       data-tour="search"
-      className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-white px-4 shadow-[0_4px_14px_rgb(15_50_60/0.10)] ring-1 ring-black/5 focus-within:ring-2 focus-within:ring-[#0f4c5c]/30 sm:max-w-[360px]"
+      className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-white px-4 shadow-[0_3px_12px_rgb(15_50_60/0.10)] focus-within:ring-2 focus-within:ring-[#0f4c5c]/30 sm:max-w-[262px]"
     >
-      <Icon name="search" size={18} className="shrink-0 text-ink" />
+      <Icon name="search" size={19} className="shrink-0 text-ink" />
       <input
         ref={ref}
         type="search"
@@ -106,14 +152,16 @@ function HeaderSearch() {
         onKeyDown={(e) => e.key === "Escape" && setQuery("")}
         placeholder={t("header.search")}
         aria-label={t("header.search")}
-        className="dz-search dz-pill-input min-w-0 flex-1 bg-transparent text-[13.5px] text-ink placeholder:text-ink-muted focus:outline-none"
+        className="dz-search dz-pill-input min-w-0 flex-1 text-ellipsis bg-transparent text-[12.5px] text-ink placeholder:text-ink/75 focus:outline-none"
       />
       {query ? (
         <button type="button" onClick={() => setQuery("")} aria-label={t("common.clear")} className="text-ink-muted hover:text-ink">
           <Icon name="x" size={15} />
         </button>
       ) : (
-        <kbd className="hidden shrink-0 rounded-md bg-[#f1f5f7] px-1.5 py-0.5 font-sans text-[11px] text-ink-muted md:inline">Ctrl + K</kbd>
+        <kbd className="hidden shrink-0 font-sans text-[12px] text-ink md:inline" dir="ltr">
+          Ctrl + K
+        </kbd>
       )}
     </label>
   );
@@ -164,6 +212,7 @@ function Sections() {
     },
   ];
 
+  // White tiles; the active one holds a dark teal badge with its icon and name.
   return (
     <nav aria-label={t("nav.breadcrumb")} className="flex shrink-0 items-center gap-1">
       {tabs.map((tab) => (
@@ -173,13 +222,19 @@ function Sections() {
           onClick={tab.onClick}
           aria-pressed={tab.active}
           title={tab.label}
-          className={cn(
-            "flex h-12 min-w-[60px] flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 text-[11.5px] font-medium transition-colors",
-            tab.active ? "bg-[#0f4c5c] text-white shadow-[0_6px_14px_rgb(15_76_92/0.3)]" : "text-ink hover:bg-white/80",
-          )}
+          className="grid h-[54px] min-w-[62px] place-items-center rounded-md bg-white/85 px-1.5 text-ink transition-colors hover:bg-white sm:min-w-[68px]"
         >
-          <Icon name={tab.icon} size={20} />
-          <span className="max-sm:hidden">{tab.label}</span>
+          {tab.active ? (
+            <span className="flex h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-md bg-[#0f4c5c] px-1.5 text-white shadow-[0_4px_10px_rgb(15_76_92/0.3)]">
+              <Icon name={tab.icon} size={18} />
+              <span className="text-[9.5px] font-medium leading-none max-sm:hidden">{tab.label}</span>
+            </span>
+          ) : (
+            <span className="flex flex-col items-center gap-1">
+              <Icon name={tab.icon} size={22} strokeWidth={1.7} />
+              <span className="text-[12px] font-medium leading-none max-sm:hidden">{tab.label}</span>
+            </span>
+          )}
         </button>
       ))}
     </nav>

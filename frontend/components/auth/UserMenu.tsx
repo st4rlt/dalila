@@ -36,9 +36,11 @@ export default function UserMenu() {
         type="button"
         data-tour="account"
         onClick={() => openDialog("login")}
-        className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-canvas"
+        className="inline-flex h-10 items-center gap-2 rounded-full py-1 ps-1 pe-3 text-[13px] font-semibold text-ink hover:bg-white/70"
       >
-        <Icon name="user" size={16} />
+        <span className="grid h-9 w-9 place-items-center rounded-full bg-[#0f4c5c] text-white">
+          <Icon name="user" size={17} />
+        </span>
         <span className="hidden sm:inline">{t("auth.login")}</span>
       </button>
     );
@@ -50,12 +52,13 @@ export default function UserMenu() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface py-1 ps-1 pe-3 text-[13px] font-semibold text-ink hover:bg-canvas"
+        className="inline-flex h-10 items-center gap-2 rounded-full py-1 ps-1 pe-2 text-[13px] font-semibold text-ink hover:bg-white/70"
       >
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-brand-700 text-[12px] font-bold text-white">{initials(user.name)}</span>
-        <span className="hidden max-w-[9rem] truncate sm:inline" dir="auto">
-          {user.name.split(" ")[0]}
+        <span className="grid h-9 w-9 place-items-center rounded-full bg-[#0f4c5c] text-[13px] font-bold text-white">{initials(user.name)}</span>
+        <span className="hidden max-w-[11rem] truncate sm:inline" dir="auto">
+          {user.name}
         </span>
+        <Icon name="chevronDown" size={15} strokeWidth={2.4} className={open ? "rotate-180 transition-transform" : "transition-transform"} />
       </button>
       {open && (
         <div role="menu" className="dz-panel-in absolute end-0 top-11 z-[1200] w-64 overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-pop)]">

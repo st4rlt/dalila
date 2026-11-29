@@ -98,7 +98,7 @@ export default function ChatLauncher() {
         className={cn(
           "dz-chat-window fixed z-[1500] flex flex-col",
           // phone/tablet: full screen; desktop: floating window above the bubble
-          "inset-0 lg:inset-auto lg:bottom-[122px] lg:end-6 lg:h-[min(640px,calc(100dvh-268px))] lg:w-[400px]",
+          "inset-0 lg:inset-auto lg:bottom-[122px] lg:end-6 lg:h-[min(640px,calc(100dvh-296px))] lg:w-[400px]",
           open ? "dz-chat-open" : "dz-chat-closed",
         )}
       >
